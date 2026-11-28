@@ -18,7 +18,7 @@ const UNIT_MS: Record<string, number> = {
   h: 3_600_000,
 };
 
-const PART = /(\d+\.?\d*|\.\d+)(ns|us|µs|μs|ms|s|m|h)/y;
+const PART = /(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h)/y;
 
 /** Go's time.Duration text ("24h0m0s", "1.5h", "0s"); undefined for anything else or a negative. */
 export function parseGoDuration(text: string): number | undefined {

@@ -97,7 +97,9 @@ export function describeFailures(failures: Failures, kinds: readonly string[]): 
 
     if (!failed || failed.size === 0) return [];
 
-    const where = [...failed].sort().map((namespace) => namespace || "the cluster");
+    const where = [...failed]
+      .sort((a, b) => a.localeCompare(b))
+      .map((namespace) => namespace || "the cluster");
 
     return [`${kind}s in ${where.join(", ")}`];
   });

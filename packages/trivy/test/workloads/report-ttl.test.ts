@@ -75,6 +75,13 @@ describe("reading the operator's report-ttl", () => {
     expect(parseGoDuration(text)).toBeUndefined();
   });
 
+  it("refuses a long run of digits with no unit in linear time", () => {
+    const started = performance.now();
+
+    expect(parseGoDuration(`${"1".repeat(50_000)}x`)).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("finds the interval on every report the cluster wrote", () => {
     for (const report of vulnerabilityReports()) {
       expect(rescanIntervalOf(report), report.getName()).toBe(24 * HOUR);
