@@ -14,7 +14,7 @@ export function withinScope<Item extends { getNs(): string | undefined }>(
 }
 
 export function scopeKey(namespaces: readonly string[]): string {
-  return [...namespaces].sort().join(",");
+  return [...namespaces].sort((a, b) => a.localeCompare(b)).join(",");
 }
 
 export function keyOf(object: { getNs(): string | undefined; getName(): string }): string {

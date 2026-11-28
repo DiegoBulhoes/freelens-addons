@@ -295,7 +295,7 @@ export function ingressesServing(secret: SecretLike, ingresses: IngressLike[]): 
         (ingress.spec?.tls ?? []).some((entry) => entry.secretName === secret.getName()),
     )
     .map((ingress) => ingress.getName())
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 }
 
 /** The cert-manager annotations a Secret keeps: the only ones read, and never its data. */
