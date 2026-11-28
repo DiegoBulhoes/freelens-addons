@@ -163,7 +163,7 @@ describe("polling the agents", () => {
   it("reads at most a few at once, and none already under way or still fresh", () => {
     expect(keys.length).toBeGreaterThan(MAX_READS);
 
-    const [first = "", second = "", third = ""] = [...keys].sort();
+    const [first = "", second = "", third = ""] = [...keys].sort((a, b) => a.localeCompare(b));
     const reads = new Map([
       [first, startAgentRead(undefined)],
       [second, afterAgentRead(undefined, 1000, { view })],

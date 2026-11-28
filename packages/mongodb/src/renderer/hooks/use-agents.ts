@@ -34,7 +34,7 @@ export function useAgents(keys: string[]): {
   error?: string;
 } {
   const [, setVersion] = useState(0);
-  const joined = [...keys].sort().join(",");
+  const joined = [...keys].sort((a, b) => a.localeCompare(b)).join(",");
 
   useEffect(() => {
     const wanted = joined ? joined.split(",") : [];

@@ -70,18 +70,24 @@ function secretExists(
   return secretsIn(namespace, secrets)?.some((secret) => secret.metadata.name === name);
 }
 
-const DNS_SUBDOMAIN = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/;
 const MAX_NAME = 253;
+
+function isDnsSubdomain(name: string): boolean {
+  return (
+    /^[a-z0-9.-]+$/.test(name) &&
+    name.split(".").every((label) => /^[a-z0-9]/.test(label) && /[a-z0-9]$/.test(label))
+  );
+}
 
 /** As the operator's normalizeName: a valid name is kept, any other is lowered and dashed. */
 export function normalizeName(name: string): string {
-  if (name.length <= MAX_NAME && DNS_SUBDOMAIN.test(name)) return name;
+  if (name.length <= MAX_NAME && isDnsSubdomain(name)) return name;
 
   return name
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/^-|-$/g, "")
     .slice(0, MAX_NAME);
 }
 

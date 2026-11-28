@@ -17,7 +17,7 @@ export function dueReads(
   freshMs = FRESH_MS,
 ): string[] {
   return [...new Set(keys)]
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .filter((key) => {
       const read = reads.get(key);
 

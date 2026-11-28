@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { dataMembers, membersOf, primaryOf } from "../../src/renderer/api/clusters/members";
 import { agentsOf, memberPodsOf } from "../../src/renderer/api/clusters/rows";
-import { connectionOf, connectionSecretOf, usersOf } from "../../src/renderer/api/clusters/upkeep";
+import {
+  connectionOf,
+  connectionSecretOf,
+  normalizeName,
+  usersOf,
+} from "../../src/renderer/api/clusters/upkeep";
 import type { ReplicaSetLike } from "../../src/renderer/api/shared/types";
 import {
   checkedSwitchPatch,
@@ -749,5 +754,19 @@ describe("a connection Secret that does not exist", () => {
     expect(user && connectionSecretOf(rs, { ...user, name: "__Ops__" })).toBe(
       "catalog-rs-admin-ops",
     );
+  });
+
+  it("keeps only a valid DNS subdomain as it is, even a long one built to backtrack", () => {
+    expect(normalizeName("a.b-c.d")).toBe("a.b-c.d");
+    expect(normalizeName("a..b")).toBe("a-b");
+    expect(normalizeName("a.-b")).toBe("a-b");
+    expect(normalizeName("a-.b")).toBe("a-b");
+    expect(normalizeName("-a.")).toBe("a");
+
+    const long = `${"a-".repeat(125)}a!`;
+
+    expect(normalizeName(long)).toBe(`${"a-".repeat(125)}a`);
+    expect(normalizeName(`${"a-".repeat(126)}a`)).toBe(`${"a-".repeat(126)}a`);
+    expect(normalizeName(`${"a-".repeat(127)}a`)).toBe(`${"a-".repeat(126)}a`);
   });
 });

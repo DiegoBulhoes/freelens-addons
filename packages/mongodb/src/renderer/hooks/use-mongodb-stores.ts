@@ -43,7 +43,9 @@ export function useMongoStores(): MongoStores {
   ) => withinScope((store?.items ?? []) as T[], scope);
 
   const replicaSets = items<ReplicaSetLike>(replicaSetStore);
-  const namespaces = [...new Set(replicaSets.map((rs) => rs.getNs() ?? ""))].sort();
+  const namespaces = [...new Set(replicaSets.map((rs) => rs.getNs() ?? ""))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const podsLoaded = loadedForScope([podsStore], podsLoad.loadedFor, key);
 
   return {

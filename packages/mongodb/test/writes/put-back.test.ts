@@ -4,7 +4,11 @@ import { putBackWith } from "../../../../build/e2e/writes";
 
 // The writes suites' restores wait on the cluster for minutes, past hookTimeout.
 describe("putBackWith", () => {
-  const putBack = putBackWith(onTestFinished);
+  const timeouts: (number | undefined)[] = [];
+  const putBack = putBackWith((fn, timeoutMs) => {
+    timeouts.push(timeoutMs);
+    onTestFinished(fn, timeoutMs);
+  });
   let ran = false;
 
   afterAll(() => {
@@ -18,5 +22,8 @@ describe("putBackWith", () => {
       await new Promise((resolve) => setTimeout(resolve, 200));
       ran = true;
     }, 2000);
+
+    expect(timeouts).toEqual([2000]);
+    expect(ran).toBe(false);
   });
 });
