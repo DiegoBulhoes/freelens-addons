@@ -154,7 +154,9 @@ export function describeFailures(failures: Failures, kinds: readonly Kind[]): st
 
     if (!failed || failed.size === 0) return [];
 
-    const where = [...failed].sort().map((namespace) => namespace || "every namespace");
+    const where = [...failed]
+      .sort((a, b) => a.localeCompare(b))
+      .map((namespace) => namespace || "every namespace");
 
     return [`${NOUNS[kind]} in ${where.join(", ")}`];
   });

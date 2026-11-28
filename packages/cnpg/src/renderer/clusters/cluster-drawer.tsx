@@ -66,7 +66,10 @@ const {
 function stateOf(row: ClusterRow | undefined, cause: string | undefined, now: number) {
   if (!row) return undefined;
 
-  const state = upkeepIssues(row.cluster, now).reduce(worse, worse(row.health, row.backup));
+  const state = upkeepIssues(row.cluster, now).reduce(
+    (state, issue) => worse(state, issue),
+    worse(row.health, row.backup),
+  );
 
   return withCause(state, state === row.backup ? cause : undefined);
 }

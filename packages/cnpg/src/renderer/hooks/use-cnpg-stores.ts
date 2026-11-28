@@ -60,7 +60,7 @@ export function useCnpgStores(page: StorePage): CnpgStores {
   const publicationStore = useKubeStore(() => Publication.getStore<Publication>());
   const subscriptionStore = useKubeStore(() => Subscription.getStore<Subscription>());
   const { podsStore, pdbStore } = Renderer.K8sApi;
-  const scope = [...useNamespaceScope()].sort();
+  const scope = [...useNamespaceScope()].sort((a, b) => a.localeCompare(b));
   const key = scopeKey(scope);
 
   // One load per kind: a refused or missing kind must not hold the others back or hide them.

@@ -77,7 +77,9 @@ export const ClustersPage = observer(({ params, open }: ListPageRouteProps) => {
     });
   const selected = rows.find((row) => keyOf(row.cluster) === selectedKey);
   const secrets = useSecretNames(
-    [...new Set(stores.clusters.map((cluster) => cluster.getNs() ?? ""))].sort(),
+    [...new Set(stores.clusters.map((cluster) => cluster.getNs() ?? ""))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
   );
   const tlsOf = (row: ClusterRow) =>
     serverTlsSource(tlsSecretsOf(row.cluster, secretsIn(secrets, row.cluster.getNs())));

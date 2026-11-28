@@ -22,7 +22,7 @@ function useSourcedCauses(wanted: Wanted[]): Map<string, string> {
   const [, setVersion] = useState(0);
   const keys = wanted
     .map((each) => logSourceKey(each.namespace, each.source))
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(",");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: keys stands for the sources, which are fresh objects every render.

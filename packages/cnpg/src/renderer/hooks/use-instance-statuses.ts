@@ -23,7 +23,7 @@ function notifySoon() {
 /** /pg/status of each "namespace/pod" given, refreshed every 15s while mounted and shown. */
 export function useInstanceStatuses(keys: string[]): Record<string, InstanceStatus | undefined> {
   const [, setVersion] = useState(0);
-  const joined = [...keys].sort().join(",");
+  const joined = [...keys].sort((a, b) => a.localeCompare(b)).join(",");
 
   useEffect(() => {
     const wanted = joined ? joined.split(",") : [];
