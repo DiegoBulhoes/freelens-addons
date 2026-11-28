@@ -195,5 +195,5 @@ export function anyRefused(listings: SecretListings): boolean {
 export function tlsNamespaces(objects: RedisLike[]): string[] {
   const namespaces = objects.filter(tlsSecretOf).map((object) => object.getNs() ?? "");
 
-  return [...new Set(namespaces)].filter(Boolean).sort();
+  return [...new Set(namespaces)].filter(Boolean).sort((a, b) => a.localeCompare(b));
 }

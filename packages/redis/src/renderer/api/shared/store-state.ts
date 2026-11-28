@@ -104,7 +104,9 @@ export function describeFailures(failures: Failures): string | undefined {
   const parts = Object.entries(failures).flatMap(([kind, failed]) => {
     if (!failed || failed.size === 0) return [];
 
-    const where = [...failed].sort().map((namespace) => namespace || "every namespace");
+    const where = [...failed]
+      .sort((a, b) => a.localeCompare(b))
+      .map((namespace) => namespace || "every namespace");
 
     return [`${kind} in ${where.join(", ")}`];
   });

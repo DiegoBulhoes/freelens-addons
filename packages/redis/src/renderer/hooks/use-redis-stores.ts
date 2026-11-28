@@ -80,7 +80,9 @@ export function useRedisStores(): RedisStores {
       Pods: podsLoad.failed,
       PersistentVolumeClaims: pvcsLoad.failed,
     },
-    namespaces: [...new Set(objects.map((object) => object.getNs() ?? ""))].sort(),
+    namespaces: [...new Set(objects.map((object) => object.getNs() ?? ""))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
     state: inventoryState(
       crds.map(({ store, load }) => ({
         registered: Boolean(store),
