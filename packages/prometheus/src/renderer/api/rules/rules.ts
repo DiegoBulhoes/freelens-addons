@@ -180,7 +180,7 @@ export const loadedBy = (row: RuleRow): Source[] =>
 export function ruleReadNamespaces(sources: Source[]): string[] {
   const read = sources.filter((source) => source.kind === "Prometheus" && !source.paused);
 
-  return [...new Set(read.map((source) => source.namespace))].sort();
+  return [...new Set(read.map((source) => source.namespace))].sort((a, b) => a.localeCompare(b));
 }
 
 export type RuleFilter = "attention" | "firing" | "not-loaded" | "rejected" | "healthy" | "unknown";

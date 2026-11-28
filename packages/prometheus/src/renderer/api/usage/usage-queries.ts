@@ -211,7 +211,7 @@ export function clustersFrom(data: MetricData | undefined): string[] {
     ...new Set(
       seriesOf(data).flatMap((series) => (series.metric.cluster ? [series.metric.cluster] : [])),
     ),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
 }
 
 /** The first label that names something; a series whose label is empty does not count. */
@@ -274,7 +274,7 @@ export function namespaceMatcher(
   scope: readonly string[],
   all: readonly string[],
 ): string | undefined {
-  const wanted = [...new Set(scope)].sort();
+  const wanted = [...new Set(scope)].sort((a, b) => a.localeCompare(b));
 
   if (wanted.length === 0 || all.every((namespace) => wanted.includes(namespace))) return undefined;
 
@@ -308,14 +308,25 @@ export function podQueries(window: string, namespaces?: string): Record<PodQuery
 /** Narrows a pod query to the chosen pods, for the chart of a selection. */
 export function forPods(query: string, pods: { namespace: string; name: string }[]): string {
   // Sorted, so the same pods in another order ask the same query.
-  const namespaces = [...new Set(pods.map((pod) => pod.namespace))].sort();
-  const names = [...new Set(pods.map((pod) => pod.name))].sort();
-
-  return query.replace(
-    /\{([^}]*)\}/g,
-    (_, inner: string) =>
-      `{${inner ? `${inner},` : ""}namespace=~"${escapeRegex(namespaces)}",pod=~"${escapeRegex(names)}"}`,
+  const namespaces = [...new Set(pods.map((pod) => pod.namespace))].sort((a, b) =>
+    a.localeCompare(b),
   );
+  const names = [...new Set(pods.map((pod) => pod.name))].sort((a, b) => a.localeCompare(b));
+  const narrowed = `namespace=~"${escapeRegex(namespaces)}",pod=~"${escapeRegex(names)}"`;
+  let out = "";
+  let from = 0;
+
+  // Each "{" to the first "}" after it; a regex for this backtracks on unclosed braces.
+  while (true) {
+    const open = query.indexOf("{", from);
+    const close = open === -1 ? -1 : query.indexOf("}", open + 1);
+
+    if (close === -1) return out + query.slice(from);
+    const inner = query.slice(open + 1, close);
+
+    out += `${query.slice(from, open)}{${inner ? `${inner},` : ""}${narrowed}}`;
+    from = close + 1;
+  }
 }
 
 export function usageSubline(period: Period, asking = false): string {

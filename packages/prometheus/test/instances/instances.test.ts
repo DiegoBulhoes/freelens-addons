@@ -314,6 +314,19 @@ describe("the pod to ask", () => {
     ).toBe(`${base}/prometheus-seed-0:9090/proxy`);
   });
 
+  it("reads a long route prefix of slashes in linear time", () => {
+    const prefix = `${"/".repeat(200_000)}prom`;
+
+    expect(
+      proxyPath(
+        variant(seed(), (data) => {
+          data.spec.routePrefix = `${prefix}//`;
+        }),
+        { namespace: "monitoring", pod: "prometheus-seed-0", port: 9090 },
+      ),
+    ).toBe(`/api/v1/namespaces/monitoring/pods/prometheus-seed-0:9090/proxy${prefix}`);
+  }, 2000);
+
   it("follows the route prefix the operator passed to no-image's pod", () => {
     const pod = named(pods(), "prom-broken/prometheus-no-image-0");
     const container = pod.spec?.containers?.find((each) => each.name === "prometheus") as

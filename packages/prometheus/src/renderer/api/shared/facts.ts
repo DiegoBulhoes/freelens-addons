@@ -33,7 +33,10 @@ export function linkTitle(to: LinkTarget): string {
 
 /** A namespace/name, or a namespace/name:port, linked to the host's list by its name. */
 export function hostPart(host: HostKind, key: string): FactPart {
-  return { text: key, to: { host, name: key.slice(key.indexOf("/") + 1).replace(/:.*$/, "") } };
+  const name = key.slice(key.indexOf("/") + 1);
+  const colon = name.indexOf(":");
+
+  return { text: key, to: { host, name: colon === -1 ? name : name.slice(0, colon) } };
 }
 
 const sourceNames = (sources: Source[]) =>

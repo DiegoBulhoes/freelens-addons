@@ -68,7 +68,7 @@ export function settleRejections(
 export function describeRefusedEvents(refused: string[]): string | undefined {
   if (refused.length === 0) return undefined;
 
-  return `The operator's Events could not be read in ${[...refused].sort().join(", ")}, so a rejection there is not shown.`;
+  return `The operator's Events could not be read in ${[...refused].sort((a, b) => a.localeCompare(b)).join(", ")}, so a rejection there is not shown.`;
 }
 
 /** After `failures` reads in a row with a namespace refused, 2s doubling up to the regular read. */

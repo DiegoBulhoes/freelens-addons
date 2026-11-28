@@ -314,8 +314,21 @@ describe("drawer links", () => {
       text: "monitoring/prometheus-seed-0",
       to: { host: "Pod", name: "prometheus-seed-0" },
     });
+    expect(hostPart("Pod", "monitoring/prometheus-seed-0:9090").to).toEqual({
+      host: "Pod",
+      name: "prometheus-seed-0",
+    });
     expect(hostListOf("Service", "prometheus-operated")).toBe(
       "/services?search=prometheus-operated",
     );
   });
+});
+
+describe("a host link's name", () => {
+  it("stops at the first colon in linear time, however many follow", () => {
+    expect(hostPart("Pod", `monitoring/prometheus-seed-0${":".repeat(200_000)}\n`).to).toEqual({
+      host: "Pod",
+      name: "prometheus-seed-0",
+    });
+  }, 2000);
 });

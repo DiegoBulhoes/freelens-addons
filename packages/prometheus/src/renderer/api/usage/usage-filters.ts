@@ -1,7 +1,9 @@
 import type { PodRow } from "./usage";
 
 export function nodeChoices(names: (string | undefined)[]): string[] {
-  return [...new Set(names.filter((name): name is string => Boolean(name)))].sort();
+  return [...new Set(names.filter((name): name is string => Boolean(name)))].sort((a, b) =>
+    a.localeCompare(b),
+  );
 }
 
 /** Nothing chosen keeps every name. */

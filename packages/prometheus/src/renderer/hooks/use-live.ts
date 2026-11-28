@@ -124,7 +124,9 @@ export function useRejections(
   const [retry, setRetry] = useState(0);
   const failures = useRef({ joined: "", count: 0 });
   const tick = useVisibleTick(REJECTIONS_MS);
-  const joined = wanted ? [...new Set(namespaces)].sort().join(",") : "";
+  const joined = wanted
+    ? [...new Set(namespaces)].sort((a, b) => a.localeCompare(b)).join(",")
+    : "";
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick and retry are the triggers to read again.
   useEffect(() => {

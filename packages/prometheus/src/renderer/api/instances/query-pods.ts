@@ -16,7 +16,11 @@ const SHARD_LABEL = "operator.prometheus.io/shard";
 
 // The operator passes spec.routePrefix, or "/", as --web.route-prefix; externalUrl does not move the API.
 function routePrefix(spec: PrometheusLike["spec"]): string {
-  const trimmed = (spec.routePrefix ?? "").replace(/\/+$/, "");
+  const prefix = spec.routePrefix ?? "";
+  let end = prefix.length;
+
+  while (end > 0 && prefix[end - 1] === "/") end--;
+  const trimmed = prefix.slice(0, end);
 
   return trimmed === "" || trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }

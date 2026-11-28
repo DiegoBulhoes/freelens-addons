@@ -82,6 +82,20 @@ describe("the queries", () => {
   });
 });
 
+describe("narrowing to pods", () => {
+  it("leaves a query of unclosed braces as it is, in linear time", () => {
+    const query = "{".repeat(200_000);
+
+    expect(forPods(query, [{ namespace: "monitoring", name: "prometheus-seed-0" }])).toBe(query);
+  }, 2000);
+
+  it("narrows each selector, braces inside one included", () => {
+    expect(forPods("a{x}{b{y}", [{ namespace: "n", name: "p" }])).toBe(
+      'a{x,namespace=~"n",pod=~"p"}{b{y,namespace=~"n",pod=~"p"}',
+    );
+  });
+});
+
 describe("the namespace scope", () => {
   const all = ["kube-system", "monitoring", "prom-apps"];
 
@@ -179,6 +193,11 @@ describe("a Prometheus shared by clusters", () => {
   it("names each cluster label once, and none when the series carry no such label", () => {
     expect(CLUSTER_PROBE).toBe("count by(cluster)(node_uname_info)");
     expect(clustersFrom(withClusters("prod", "dev", "prod"))).toEqual(["dev", "prod"]);
+    expect(clustersFrom(withClusters("staging", "Prod", "dev"))).toEqual([
+      "dev",
+      "Prod",
+      "staging",
+    ]);
     expect(clustersFrom(withClusters(undefined))).toEqual([]);
     expect(clustersFrom(usageItem("nodeLabelNode").response)).toEqual([]);
     expect(clustersFrom(undefined)).toEqual([]);

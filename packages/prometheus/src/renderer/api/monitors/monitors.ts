@@ -327,7 +327,7 @@ export function lookupNamespaces(
     if (ignored) names.add(namespaceOf(monitor));
   }
 
-  return [...names].sort();
+  return [...names].sort((a, b) => a.localeCompare(b));
 }
 
 const WIDE_LOOKUP = 20;
@@ -338,7 +338,7 @@ export function lookupScope(lookup: readonly string[], every: readonly string[])
   if (lookup.length <= WIDE_LOOKUP && lookup.length * 2 < every.length) return [...lookup];
 
   // The host lists and watches cluster-wide once every namespace is asked for.
-  return [...new Set([...every, ...lookup])].sort();
+  return [...new Set([...every, ...lookup])].sort((a, b) => a.localeCompare(b));
 }
 
 export type MonitorFilter =
