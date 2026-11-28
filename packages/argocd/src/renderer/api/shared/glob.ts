@@ -19,17 +19,19 @@ export function compileGlob(pattern: string): RegExp | null {
 
 function globToRegExp(pattern: string): RegExp | null {
   let source = "";
+  let index = 0;
 
-  for (let index = 0; index < pattern.length; index++) {
+  while (index < pattern.length) {
     const char = pattern[index] as string;
 
     if (char === "*") source += "[^/]*";
     else if (char === "?") source += "[^/]";
     else if (char === "\\") {
-      const next = pattern[++index];
+      const next = pattern[index + 1];
 
       if (next === undefined) return null;
       source += escapeRegExp(next);
+      index++;
     } else if (char === "[") {
       const end = pattern.indexOf("]", index + 2);
 
@@ -39,6 +41,8 @@ function globToRegExp(pattern: string): RegExp | null {
       source += `[${body.startsWith("^") ? `^/${escapeClass(body.slice(1))}` : escapeClass(body)}]`;
       index = end;
     } else source += escapeRegExp(char);
+
+    index++;
   }
 
   return new RegExp(`^${source}$`);

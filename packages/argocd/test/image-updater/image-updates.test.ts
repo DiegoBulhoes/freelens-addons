@@ -91,6 +91,17 @@ describe("which Applications a rule reaches", () => {
     ).toBeGreaterThan(specificity({ namePattern: "*", labelSelectors: {} }));
   });
 
+  it("counts a class up to its first bracket on the same line, and fast on a long pattern", () => {
+    expect(specificity({ namePattern: "[a[b]c" })).toBe(1);
+    expect(specificity({ namePattern: "a[b\nc]d" })).toBe(7);
+    expect(specificity({ namePattern: "[ab" })).toBe(3);
+
+    const started = performance.now();
+
+    expect(specificity({ namePattern: "[".repeat(100_000) })).toBe(100_000);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it("finds the Application podinfo-patches names, and only in its own namespace", () => {
     const selected = ruleSelections(imageUpdater("podinfo-patches"), applications());
 
@@ -325,6 +336,16 @@ describe("the images each rule watches", () => {
       tag: "1.x",
     });
     expect(splitImage("nginx@sha256:abc")).toEqual({ repository: "nginx" });
+  });
+
+  it("drops a digest only after the last line break, and fast on a long reference", () => {
+    expect(splitImage("x@y\nz@w")).toEqual({ repository: "x@y\nz" });
+
+    const long = `${"a@".repeat(100_000)}\n`;
+    const started = performance.now();
+
+    expect(splitImage(long)).toEqual({ repository: long });
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 
   it("finds a Docker Hub image however it is spelled, and nothing it does not run", () => {

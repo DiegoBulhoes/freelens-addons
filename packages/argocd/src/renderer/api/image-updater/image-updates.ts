@@ -42,7 +42,7 @@ export function specificity(ref: ApplicationRef): number {
   const pattern = ref.namePattern;
   let score = /[*?[\]]/.test(pattern) ? 0 : 1_000_000;
 
-  score += pattern.replace(/\[.*?]/g, "").replace(/[*?]/g, "").length;
+  score += withoutClasses(pattern).replace(/[*?]/g, "").length;
 
   if (ref.labelSelectors) {
     score += 10_000;
@@ -51,6 +51,29 @@ export function specificity(ref: ApplicationRef): number {
   }
 
   return score;
+}
+
+const LINE_BREAKS = ["\n", "\r", "\u2028", "\u2029"];
+
+/** `pattern.replace(/\[.*?]/g, "")` in one pass: a class ends at its first `]` on the same line. */
+function withoutClasses(pattern: string): string {
+  let kept = "";
+  let open = -1;
+
+  for (let index = 0; index < pattern.length; index++) {
+    const char = pattern.charAt(index);
+
+    if (open === -1) {
+      if (char === "[") open = index;
+      else kept += char;
+    } else if (char === "]") open = -1;
+    else if (LINE_BREAKS.includes(char)) {
+      kept += pattern.slice(open, index + 1);
+      open = -1;
+    }
+  }
+
+  return open === -1 ? kept : kept + pattern.slice(open);
 }
 
 export function unsupportedReason(
@@ -197,7 +220,9 @@ export function describeWriteBack(writeBack: WriteBackConfig): string {
 
 /** The port in `host:5000/team/app:1.x` is not a tag. */
 export function splitImage(reference: string): { repository: string; tag?: string } {
-  const withoutDigest = reference.replace(/@.*$/, "");
+  const lastBreak = Math.max(...LINE_BREAKS.map((lineBreak) => reference.lastIndexOf(lineBreak)));
+  const at = reference.indexOf("@", lastBreak + 1);
+  const withoutDigest = at === -1 ? reference : reference.slice(0, at);
   const colon = withoutDigest.lastIndexOf(":");
 
   if (colon > withoutDigest.lastIndexOf("/")) {
