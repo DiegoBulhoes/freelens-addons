@@ -13,7 +13,7 @@ export function withinScope<Item extends { getNs(): string | undefined }>(
 }
 
 export function scopeKey(namespaces: readonly string[]): string {
-  return [...namespaces].sort().join(",");
+  return [...namespaces].sort((a, b) => a.localeCompare(b)).join(",");
 }
 
 /** What a read of every namespace is keyed on: not their names, so a namespace created reloads nothing. */

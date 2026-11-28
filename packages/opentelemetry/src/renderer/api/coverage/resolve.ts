@@ -35,7 +35,7 @@ export function resolveInstrumentation(
       return {
         kind: "ambiguous",
         namespace: podNamespace,
-        candidates: here.map((each) => each.getName()).sort(),
+        candidates: here.map((each) => each.getName()).sort((a, b) => a.localeCompare(b)),
       };
     }
 

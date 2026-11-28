@@ -390,6 +390,12 @@ describe("the operator's names and selectors", () => {
     expect(instanceLabel("otel-collectors", "g".repeat(70))).toBe("g".repeat(62));
   });
 
+  it("trims separators at both ends of the instance label only", () => {
+    expect(instanceLabel("-otel", "gate--way_.")).toBe("otel.gate--way");
+    expect(instanceLabel("-".repeat(40), `${"-".repeat(40)}x`)).toBe("x");
+    expect(instanceLabel("-".repeat(40), "_".repeat(40))).toBe("");
+  });
+
   it("reads key=value terms and nothing else", () => {
     expect(parseSelector(gateway().status?.scale?.selector)).toMatchObject({
       "app.kubernetes.io/instance": "otel-collectors.gateway",

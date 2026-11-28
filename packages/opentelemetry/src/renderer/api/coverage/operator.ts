@@ -135,7 +135,7 @@ export function operatorVersions(workloads: WorkloadLike[]): string {
   return workloads
     .filter((each) => each.kind === "Deployment" && each.metadata.labels?.[label] === value)
     .map((each) => `${keyOf(each)}@${each.metadata.resourceVersion ?? ""}`)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(",");
 }
 

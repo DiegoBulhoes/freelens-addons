@@ -20,7 +20,20 @@ export function instanceLabel(namespace: string, name: string): string {
     return value.slice(0, kept);
   });
 
-  return `${first}.${second}`.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, "");
+  return trimToAlphanumeric(`${first}.${second}`);
+}
+
+const isAlphanumeric = (char: string) => /[a-zA-Z0-9]/.test(char);
+
+// Index scans, not a trailing-anchored regex, which backtracks on a long run of separators.
+function trimToAlphanumeric(value: string): string {
+  let start = 0;
+  let end = value.length;
+
+  while (start < end && !isAlphanumeric(value.charAt(start))) start += 1;
+  while (end > start && !isAlphanumeric(value.charAt(end - 1))) end -= 1;
+
+  return value.slice(start, end);
 }
 
 /** `key=value` terms joined by commas, as the operator writes status.scale.selector; else undefined. */

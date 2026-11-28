@@ -25,7 +25,10 @@ const notify = () => {
 /** Each crashing collector pod's cause, from its previous run's log. */
 export function useCollectorCauses(pods: PodLike[]): ReadonlyMap<string, string> {
   const [tick, setTick] = useState(0);
-  const keys = pods.map(causeKey).sort().join(",");
+  const keys = pods
+    .map(causeKey)
+    .sort((a, b) => a.localeCompare(b))
+    .join(",");
 
   useEffect(() => {
     const listener = () => setTick((current) => current + 1);

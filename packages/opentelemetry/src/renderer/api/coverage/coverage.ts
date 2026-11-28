@@ -333,7 +333,7 @@ function rowContainers(pods: PodInjection[], active: LanguageRow[]): CoverageRow
   const fromPods = pods.filter((each) => each.injected).flatMap((each) => each.containers);
 
   return fromPods.length > 0
-    ? { names: [...new Set(fromPods)].sort(), predicted: false }
+    ? { names: [...new Set(fromPods)].sort((a, b) => a.localeCompare(b)), predicted: false }
     : {
         names: [...new Set(active.flatMap((language) => language.containers.names))],
         predicted: true,
@@ -518,7 +518,7 @@ export function coverageLoadState(state: LoadState, rows: CoverageRow[]): LoadSt
 export function lookupNamespaces(rows: CoverageRow[]): string[] {
   const waiting = rows.filter(awaitsNames);
 
-  return [...new Set(waiting.map((row) => row.namespace))].sort();
+  return [...new Set(waiting.map((row) => row.namespace))].sort((a, b) => a.localeCompare(b));
 }
 
 export function tally(rows: CoverageRow[]): Record<CoverageFilter, number> {

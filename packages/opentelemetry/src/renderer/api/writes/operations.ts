@@ -82,7 +82,7 @@ function candidatesComment(resolution: Resolution, instrumentations: Instrumenta
   }
   if (resolution.kind !== "missing") return [];
 
-  const keys = instrumentations.map(keyOf).sort();
+  const keys = instrumentations.map(keyOf).sort((a, b) => a.localeCompare(b));
 
   return [keys.length > 0 ? `# one of: ${keys.join(", ")}` : "# no Instrumentation exists"];
 }
@@ -134,7 +134,9 @@ function operatorLogCommands(operator: OperatorList | undefined, namespace: stri
     ];
   }
 
-  const where = [...new Set(items.map((each) => String(each.metadata.namespace)))].sort();
+  const where = [...new Set(items.map((each) => String(each.metadata.namespace)))].sort((a, b) =>
+    a.localeCompare(b),
+  );
 
   if (where.length === 0) {
     return [
