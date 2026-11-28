@@ -87,7 +87,7 @@ for (const name of discovered) {
 }
 
 mkdirSync(USER_DATA, { recursive: true });
-writeFileSync(SEEDED_FILE, JSON.stringify([...new Set(seeded)].sort(), null, 2));
+writeFileSync(SEEDED_FILE, JSON.stringify([...new Set(seeded)].sort((a, b) => a.localeCompare(b)), null, 2));
 
 if (touched.length === 0) {
   log(`nothing to enable; ${discovered.length} extension(s) already handled`);
