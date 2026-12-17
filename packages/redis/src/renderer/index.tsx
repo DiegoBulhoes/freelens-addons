@@ -18,6 +18,8 @@ const PAGES: Record<"overview" | RedisKind, string> = {
   Sentinel: "sentinels",
 };
 
+const LIST_PARAMS = { namespace: "", name: "", filter: "" };
+
 // Registration fields are read right after construction; computing them in onActivate is too late.
 const installed = computed(() =>
   isInstalled(Renderer.K8sApi.crdStore.items.map((crd) => crd.getName())),
@@ -36,16 +38,44 @@ export default class RedisRenderer extends Renderer.LensExtension {
       id: PAGES.overview,
       components: { Page: () => <OverviewPage open={this.open} /> },
     },
-    ...KINDS.map((kind) => ({
-      id: PAGES[kind],
-      // A card opens a list on a filter; an attention row or a drawer link, one row's drawer.
-      params: { namespace: "", name: "", filter: "" },
+    // A card opens a list on a filter; an attention row or a drawer link, one row's drawer.
+    // One entry per kind, not a map: a Page made inside a callback breaks lint's noComponentHookFactories.
+    {
+      id: PAGES.Replication,
+      params: LIST_PARAMS,
       components: {
         Page: (props: Common.Types.PageComponentProps) => (
-          <RedisListPage {...props} kind={kind} open={this.open} />
+          <RedisListPage {...props} kind="Replication" open={this.open} />
         ),
       },
-    })),
+    },
+    {
+      id: PAGES.Cluster,
+      params: LIST_PARAMS,
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => (
+          <RedisListPage {...props} kind="Cluster" open={this.open} />
+        ),
+      },
+    },
+    {
+      id: PAGES.Standalone,
+      params: LIST_PARAMS,
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => (
+          <RedisListPage {...props} kind="Standalone" open={this.open} />
+        ),
+      },
+    },
+    {
+      id: PAGES.Sentinel,
+      params: LIST_PARAMS,
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => (
+          <RedisListPage {...props} kind="Sentinel" open={this.open} />
+        ),
+      },
+    },
   ];
 
   override clusterPageMenus = [

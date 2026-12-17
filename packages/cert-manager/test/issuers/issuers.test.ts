@@ -277,7 +277,7 @@ describe("what the issuers page says", () => {
   });
 });
 
-describe("the issuers list", () => {
+describe("the issuers list, with the missing ones", () => {
   const entries = summariseIssuers(index, certificates()).entries;
   const entryOf = (name: string) => {
     const found = entries.find((each) => each.name === name);
