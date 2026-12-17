@@ -1,6 +1,6 @@
 {
   "name": "@freelens-addons/prometheus",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Shows which Prometheus or TargetAllocator selects each monitor and rule, whether its targets are up, and how nodes and pods use their resources",
   "license": "Apache-2.0",
