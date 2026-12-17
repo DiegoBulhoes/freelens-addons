@@ -29,7 +29,10 @@ export type ApplicationMenuEntry =
   | { kind: "rollback"; deploy: RevisionHistory & { id: number } };
 
 /** Writes after Pin and roll back last, as design.md puts destructive items last. */
-export function applicationMenuEntries(application: Application): ApplicationMenuEntry[] {
+export function applicationMenuEntries(
+  application: Application,
+  { toolbar = false }: { toolbar?: boolean } = {},
+): ApplicationMenuEntry[] {
   const entries: ApplicationMenuEntry[] = [
     { kind: "logs" },
     { kind: "refresh" },
@@ -51,7 +54,8 @@ export function applicationMenuEntries(application: Application): ApplicationMen
   if (!busy) entries.push({ kind: "sync" });
   if (isSyncRunning(application)) entries.push({ kind: "terminate" });
   if (!busy) {
-    for (const deploy of rollbackTargetsOf(application, MAX_ROLLBACK_TARGETS)) {
+    // The toolbar shows icons only, so several roll backs there look the same.
+    for (const deploy of rollbackTargetsOf(application, toolbar ? 1 : MAX_ROLLBACK_TARGETS)) {
       entries.push({ kind: "rollback", deploy });
     }
   }
@@ -59,9 +63,13 @@ export function applicationMenuEntries(application: Application): ApplicationMen
   return entries;
 }
 
-/** As planRollback: only an automated sync that is on gets turned off. */
-export function rollbackTooltip(application: Application): string {
-  return autoSyncOf(application)
-    ? "Syncs this deploy's revisions and sources, and turns automated sync off"
-    : "Syncs this deploy's revisions and sources";
+/** Names the target: the toolbar shows every roll back as the same icon. As planRollback, only an automated sync that is on gets turned off. */
+export function rollbackTooltip(
+  application: Application,
+  deployId: number,
+  revision: string,
+): string {
+  const target = `Rolls back to #${deployId} (${revision}): syncs its revisions and sources`;
+
+  return autoSyncOf(application) ? `${target}, and turns automated sync off` : target;
 }

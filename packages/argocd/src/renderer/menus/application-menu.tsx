@@ -161,7 +161,7 @@ export function ApplicationMenuItem({ object, toolbar, onChanged }: ApplicationM
         return menuEntry(
           `rollback-${deploy.id}`,
           "undo",
-          rollbackTooltip(object),
+          rollbackTooltip(object, deploy.id, revision),
           <>
             Roll back to #{deploy.id} ({revision})
           </>,
@@ -171,5 +171,5 @@ export function ApplicationMenuItem({ object, toolbar, onChanged }: ApplicationM
     }
   };
 
-  return <>{applicationMenuEntries(object).map(item)}</>;
+  return <>{applicationMenuEntries(object, { toolbar }).map(item)}</>;
 }

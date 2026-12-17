@@ -35,6 +35,17 @@ describe("the Application menu", () => {
     ]);
   });
 
+  it("offers only the previous deploy as a roll back in the drawer toolbar", () => {
+    const rollbacks = (toolbar: boolean) =>
+      applicationMenuEntries(application("guestbook"), { toolbar }).filter(
+        (entry) => entry.kind === "rollback",
+      );
+    const [previous] = rollbacks(false);
+
+    expect(rollbacks(false)).toHaveLength(MAX_ROLLBACK_TARGETS);
+    expect(rollbacks(true)).toEqual([previous]);
+  });
+
   it("puts Terminate after Pin while a sync runs, and offers neither Sync nor roll back", () => {
     const running = variantOf("guestbook", (data) => {
       (statusOf(data).operationState as Record<string, unknown>).phase = "Running";
@@ -80,17 +91,17 @@ describe("the Application menu", () => {
     expect(writesFollowPin(entries)).toBe(true);
   });
 
-  it("says a roll back turns automated sync off only when it is on", () => {
+  it("names the deploy a roll back goes to, and says it turns automated sync off only when it is on", () => {
     const paused = variantOf("guestbook", (data) => {
       (data.spec.syncPolicy as Record<string, unknown>).automated = { enabled: false };
     });
 
-    expect(rollbackTooltip(application("guestbook"))).toBe(
-      "Syncs this deploy's revisions and sources, and turns automated sync off",
+    expect(rollbackTooltip(application("guestbook"), 3, "abc1234")).toBe(
+      "Rolls back to #3 (abc1234): syncs its revisions and sources, and turns automated sync off",
     );
-    expect(rollbackTooltip(application("helm-guestbook"))).toBe(
-      "Syncs this deploy's revisions and sources",
+    expect(rollbackTooltip(application("helm-guestbook"), 2, "1.2.0")).toBe(
+      "Rolls back to #2 (1.2.0): syncs its revisions and sources",
     );
-    expect(rollbackTooltip(paused)).not.toContain("automated sync");
+    expect(rollbackTooltip(paused, 1, "abc1234")).not.toContain("automated sync");
   });
 });
