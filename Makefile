@@ -29,6 +29,7 @@ up: .env
 
 check:
 	bash scripts/security/osv-direct.sh "$(OSV_SCANNER)"
+	bash scripts/security/scan.sh gitleaks
 	$(DEV) "pnpm install --frozen-lockfile && pnpm run lint && pnpm run -r type:check \
 	  && pnpm run -r test:coverage && pnpm run -r build && bash scripts/checks/verify-bundles.sh"
 	bash scripts/checks/copy-design-standard.sh --check

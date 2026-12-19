@@ -13,10 +13,28 @@ FAIL=0
 section() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 result()  { if [[ $1 -eq 0 ]]; then printf '  \033[32m✓ passed\033[0m\n'; else printf '  \033[31m✗ failed\033[0m\n'; FAIL=1; fi; }
 
+scan_secrets() {
+  local common index
+  local mounts=(-v "${PWD}:${PWD}:ro")
+  common="$(git rev-parse --path-format=absolute --git-common-dir)" || return 1
+  if [[ "${common}" != "${PWD}/.git" ]]; then mounts+=(-v "${common}:${common}:ro"); fi
+  if [[ -n "${GIT_INDEX_FILE:-}" ]]; then
+    index="$(git rev-parse --path-format=absolute --git-path index)" || return 1
+    mounts+=(-e GIT_INDEX_FILE=/scan-index --mount "type=bind,src=${index},dst=/scan-index,readonly")
+  fi
+  docker run --rm --network none "${mounts[@]}" -w "${PWD}" \
+    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e "GIT_CONFIG_VALUE_0=${PWD}" \
+    "${GITLEAKS}" git . --config=.gitleaks.toml --redact=100 --no-banner "$@"
+}
+
+case "${1:-}" in
+  staged) scan_secrets --pre-commit --staged; exit "$?" ;;
+  gitleaks) scan_secrets --log-opts="--all --full-history"; exit "$?" ;;
+esac
+
 section "Secrets"
-docker run --rm -v "${PWD}:/repo:ro" "${GITLEAKS}" \
-  detect --source=/repo --redact --no-banner 2>&1 | sed 's/^/  /'
-result "${PIPESTATUS[0]}"
+scan_secrets --log-opts="--all --full-history"
+result "$?"
 
 section "Dependencies"
 bash scripts/security/osv-direct.sh "${OSV_SCANNER}"

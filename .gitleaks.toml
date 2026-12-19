@@ -1,0 +1,11 @@
+title = "Freelens addons secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "kubeconfig-client-key-data"
+description = "Embedded Kubernetes client private key"
+regex = '''(?i)["']?client-key-data["']?[ \t]*:[ \t]*["']?([A-Za-z0-9+/]{40,}={0,2})'''
+secretGroup = 1
+keywords = ["client-key-data"]

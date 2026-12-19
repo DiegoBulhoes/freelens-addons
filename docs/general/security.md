@@ -64,7 +64,7 @@ No third-party Action runs: a new check is a digest-pinned image. Workflows defa
 |-------|--------|
 | Supply-chain policy (`verify-supply-chain.sh`): the controls on this page | yes |
 | Dependency gate (`osv-direct.sh`), before any install | see [Vulnerabilities](#vulnerabilities) |
-| Secret scan (gitleaks, full history) | yes |
+| Gitleaks scans all fetched Git refs with its default rules and checks for embedded kubeconfig client keys (`client-key-data`). `make check` runs the same redacted scan locally | yes |
 | Dockerfile lint (hadolint) | yes |
 | Bundles (`first-party-only.ts` at build, `verify-bundles.sh` after) | yes |
 | Image CVEs (Trivy) | no: they sit in Electron and Chromium, fixed only by a Freelens release |
@@ -117,6 +117,10 @@ flowchart TD
 | Paths | Nothing refers to a location on a developer's machine |
 
 ## Running the checks locally
+
+Enable the versioned pre-commit hook once per clone with `git config --local core.hooksPath .githooks`.
+Each commit scans staged changes with the pinned Gitleaks container. A finding or scanner failure
+stops the commit. Docker must be running. CI also checks the fetched history.
 
 ```bash
 make check                       # CI's first jobs, the dependency gate first

@@ -19,7 +19,6 @@ concurrency:
 
 # Keep in step with scripts/security/scan.sh.
 env:
-  GITLEAKS: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
   OSV_SCANNER: ghcr.io/google/osv-scanner@sha256:afd838850ac1a0fcc15ff4a041dc9ba11123c3f0d2666217a5f0fcf9222b55fa # v2.6.0
   HADOLINT: hadolint/hadolint@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e # v2.14.0
   TRIVY: aquasec/trivy@sha256:1c78ed1ef824ab8bb05b04359d186e4c1229d0b3e67005faacb54a7d71974f73 # 0.69.1
@@ -142,9 +141,7 @@ jobs:
           persist-credentials: false
 
       - name: Secrets, in the whole history
-        run: |
-          docker run --rm -v "${PWD}:/repo:ro" "${GITLEAKS}" \
-            detect --source=/repo --redact --verbose --no-banner
+        run: bash scripts/security/scan.sh gitleaks
 
       # DL3008: the distributions keep only current apt versions; the base digest pins the set.
       - name: Dockerfiles
