@@ -15,15 +15,27 @@ import sys
 # Documentation-only range (RFC 5737), so a leak is inert.
 IPV4_REPLACEMENT = "198.51.100."
 DOMAIN_REPLACEMENT = "example.test"
+# Documentation-only address (RFC 7042); the lookarounds leave longer runs, as fingerprints, alone.
+MAC_ADDRESS = re.compile(r"(?<![0-9A-Fa-f:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}(?![0-9A-Fa-f:])")
+MAC_REPLACEMENT = "00:00:5e:00:53:01"
+# The dev k3s container's hostname is its Docker ID; its scheduler signs Events with it.
+HOSTNAME_REPLACEMENT = "fixture-hostname"
+SCHEDULER_INSTANCE = re.compile(r"^(default-scheduler-).+$")
 DROPPED_METADATA = ("managedFields",)
 LAST_APPLIED = "kubectl.kubernetes.io/last-applied-configuration"
 K3S_APPLIED = "objectset.rio.cattle.io/applied"
 # The HTTP-01 token is in the challenge URL, which appears in many strings.
 ACME_CHALLENGE_PATH = re.compile(r"(/\.well-known/acme-challenge/)[A-Za-z0-9_-]+")
 ACME_TOKEN_REPLACEMENT = r"\1redacted-by-fixture-export"
-CREDENTIAL_FLAG = re.compile(
-    r"^(--?[\w.-]*(?:token|key|secret|password|passwd|credential)[\w.-]*=).+$", re.IGNORECASE
-)
+CREDENTIAL_WORD = re.compile(r"token|key|secret|password|passwd|credential", re.IGNORECASE)
+
+
+def redact_flag(value: str) -> str:
+    name, separator, argument = value.partition("=")
+    if separator and argument and re.fullmatch(r"--?[\w.-]+", name) and CREDENTIAL_WORD.search(name):
+        return name + "=redacted-by-fixture-export"
+    return value
+
 
 REDACTED_DOMAINS = [
     domain.strip()
@@ -85,7 +97,7 @@ def walk(node, seen: dict[str, str]):
 
     if isinstance(node, str):
         return ACME_CHALLENGE_PATH.sub(
-            ACME_TOKEN_REPLACEMENT, redact_domains(replace_addresses(node, seen))
+            ACME_TOKEN_REPLACEMENT, MAC_ADDRESS.sub(MAC_REPLACEMENT, redact_domains(replace_addresses(node, seen)))
         )
 
     return node
@@ -116,7 +128,7 @@ def redact_pod_spec(spec) -> None:
                 values = container.get(field)
                 if isinstance(values, list):
                     container[field] = [
-                        CREDENTIAL_FLAG.sub(r"\1redacted-by-fixture-export", value)
+                        redact_flag(value)
                         if isinstance(value, str)
                         else value
                         for value in values
@@ -287,6 +299,18 @@ def sanitise(item: dict, seen: dict[str, str]) -> dict:
                     drop_endpoint_params(config)
                     if isinstance(config.get("url"), str):
                         config["url"] = URL_QUERY.sub(r"\1", config["url"])
+
+    if kind == "Node":
+        if isinstance(annotations, dict) and "k3s.io/hostname" in annotations:
+            annotations["k3s.io/hostname"] = HOSTNAME_REPLACEMENT
+        for address in item.get("status", {}).get("addresses") or []:
+            if isinstance(address, dict) and address.get("type") == "Hostname":
+                address["address"] = HOSTNAME_REPLACEMENT
+
+    if kind == "Event":
+        for holder, key in ((item, "reportingInstance"), (item.get("source"), "host")):
+            if isinstance(holder, dict) and isinstance(holder.get(key), str):
+                holder[key] = SCHEDULER_INSTANCE.sub(rf"\1{HOSTNAME_REPLACEMENT}", holder[key])
 
     node_info = item.get("status", {}).get("nodeInfo")
 

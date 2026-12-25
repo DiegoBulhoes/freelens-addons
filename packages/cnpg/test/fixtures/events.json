@@ -129,7 +129,7 @@
       },
       "reason": "FailedScheduling",
       "reportingComponent": "default-scheduler",
-      "reportingInstance": "default-scheduler-15faf5ee47ca",
+      "reportingInstance": "default-scheduler-fixture-hostname",
       "series": {
         "count": 68,
         "lastObservedTime": "2026-10-18T02:37:33.917122Z"
@@ -1117,7 +1117,7 @@
       },
       "reason": "FailedScheduling",
       "reportingComponent": "default-scheduler",
-      "reportingInstance": "default-scheduler-15faf5ee47ca",
+      "reportingInstance": "default-scheduler-fixture-hostname",
       "series": {
         "count": 46,
         "lastObservedTime": "2026-10-18T02:35:33.915618Z"
@@ -1151,7 +1151,7 @@
       },
       "reason": "FailedScheduling",
       "reportingComponent": "default-scheduler",
-      "reportingInstance": "default-scheduler-15faf5ee47ca",
+      "reportingInstance": "default-scheduler-fixture-hostname",
       "series": {
         "count": 68,
         "lastObservedTime": "2026-10-18T02:37:33.918357Z"
@@ -1593,7 +1593,7 @@
       },
       "reason": "FailedScheduling",
       "reportingComponent": "default-scheduler",
-      "reportingInstance": "default-scheduler-15faf5ee47ca",
+      "reportingInstance": "default-scheduler-fixture-hostname",
       "series": {
         "count": 68,
         "lastObservedTime": "2026-10-18T02:37:33.918348Z"
@@ -1757,7 +1757,7 @@
       },
       "reason": "FailedScheduling",
       "reportingComponent": "default-scheduler",
-      "reportingInstance": "default-scheduler-15faf5ee47ca",
+      "reportingInstance": "default-scheduler-fixture-hostname",
       "source": {},
       "type": "Warning"
     },

@@ -61,7 +61,7 @@
       },
       "reason": "FailedScheduling",
       "reportingComponent": "default-scheduler",
-      "reportingInstance": "default-scheduler-15faf5ee47ca",
+      "reportingInstance": "default-scheduler-fixture-hostname",
       "series": {
         "count": 56,
         "lastObservedTime": "2026-10-18T01:37:33.571263Z"

@@ -7,11 +7,11 @@
       "metadata": {
         "annotations": {
           "alpha.kubernetes.io/provided-node-ip": "198.51.100.10",
-          "flannel.alpha.coreos.com/backend-data": "{\"VNI\":1,\"VtepMAC\":\"76:b1:98:b8:e1:46\"}",
+          "flannel.alpha.coreos.com/backend-data": "{\"VNI\":1,\"VtepMAC\":\"00:00:5e:00:53:01\"}",
           "flannel.alpha.coreos.com/backend-type": "vxlan",
           "flannel.alpha.coreos.com/kube-subnet-manager": "true",
           "flannel.alpha.coreos.com/public-ip": "198.51.100.10",
-          "k3s.io/hostname": "15faf5ee47ca",
+          "k3s.io/hostname": "fixture-hostname",
           "k3s.io/internal-ip": "198.51.100.10",
           "k3s.io/node-args": "[\"server\",\"--disable\",\"traefik\",\"--disable\",\"metrics-server\",\"--disable\",\"servicelb\",\"--write-kubeconfig-mode\",\"644\",\"--write-kubeconfig\",\"/output/kubeconfig.yaml\",\"--tls-san\",\"127.0.0.1\",\"--https-listen-port\",\"6443\",\"--node-name\",\"freelens-addons-dev\",\"--kubelet-arg\",\"image-gc-high-threshold=1\",\"--kubelet-arg\",\"image-gc-low-threshold=0\"]",
           "k3s.io/node-config-hash": "75DE5A2VZTNQMS34IITAJL5AZJ3RZNZPVDWEDB6NX7PKVQQGKRXA====",
@@ -52,7 +52,7 @@
             "type": "InternalIP"
           },
           {
-            "address": "15faf5ee47ca",
+            "address": "fixture-hostname",
             "type": "Hostname"
           }
         ],
