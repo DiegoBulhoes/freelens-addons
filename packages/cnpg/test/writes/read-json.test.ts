@@ -1,0 +1,43 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { READ_TIMEOUT_MS } from "../../src/renderer/api/shared/read-timeout";
+import { listSecretNames } from "../../src/renderer/api/writes/actions";
+import secretNames from "../fixtures/secret-names.json";
+
+let stalledSignal: AbortSignal | null | undefined;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  stalledSignal = undefined;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.includes("/stalled/")) {
+      stalledSignal = init.signal;
+
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            init.signal?.addEventListener("abort", () => controller.error(init.signal?.reason));
+          },
+        }),
+      );
+    }
+
+    return Response.json(secretNames);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it("times out a stalled Secret list body and preserves the completed namespace", async () => {
+  const listing = listSecretNames(["completed", "stalled"]);
+
+  await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+  expect(stalledSignal?.aborted).toBe(true);
+  const names = await listing;
+
+  expect(names.get("completed")).toHaveLength(secretNames.items.length);
+  expect(names.get("stalled")).toEqual({ error: expect.stringMatching(/stalled.*No answer/) });
+});

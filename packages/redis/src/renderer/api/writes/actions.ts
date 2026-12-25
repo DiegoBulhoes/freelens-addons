@@ -24,10 +24,18 @@ import {
   stepRefusal,
 } from "./operations";
 
-async function okJson<T>(response: Response): Promise<T> {
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
+function readJson<T>(url: string, headers?: HeadersInit): Promise<T> {
+  return withTimeout(async (signal) => {
+    const response = await fetch(url, { headers, signal });
 
-  return (await response.json()) as T;
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
+
+    return (await response.json()) as T;
+  }).catch((error: unknown) => {
+    throw new Error(`${url}: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    });
+  });
 }
 
 export const API_PROXY = "/api-kube";
@@ -89,16 +97,11 @@ export function execIn(
 
 export async function listSecretNames(namespaces: string[]): Promise<Map<string, SecretListing>> {
   const results = await Promise.allSettled(
-    namespaces.map(async (namespace) => {
-      const response = await withTimeout((signal) =>
-        fetch(`${API_PROXY}/api/v1/namespaces/${namespace}/secrets`, {
-          headers: { Accept: METADATA_ONLY },
-          signal,
-        }),
-      );
-
-      return okJson<PartialObjectMetadataList>(response);
-    }),
+    namespaces.map((namespace) =>
+      readJson<PartialObjectMetadataList>(`${API_PROXY}/api/v1/namespaces/${namespace}/secrets`, {
+        Accept: METADATA_ONLY,
+      }),
+    ),
   );
 
   return settledListings(namespaces, results);
@@ -107,13 +110,11 @@ export async function listSecretNames(namespaces: string[]): Promise<Map<string,
 /** The namespace's events but Normal ones, read while a drawer shows them: the host's store caps at 1000. */
 export async function listWarningEvents(namespace: string): Promise<EventLike[]> {
   const selector = encodeURIComponent("type!=Normal");
-  const response = await withTimeout((signal) =>
-    fetch(`${API_PROXY}/api/v1/namespaces/${namespace}/events?fieldSelector=${selector}`, {
-      signal,
-    }),
+  const { items } = await readJson<{ items?: EventLike[] }>(
+    `${API_PROXY}/api/v1/namespaces/${namespace}/events?fieldSelector=${selector}`,
   );
 
-  return (await okJson<{ items?: EventLike[] }>(response)).items ?? [];
+  return items ?? [];
 }
 
 export async function patchObject(object: RedisLike, patch: object): Promise<void> {
@@ -139,7 +140,7 @@ export async function failover(sentinel: RedisLike, sentinelNodes: RedisNode[]):
     )
   ).trim();
 
-  if (!/^OK/.test(out)) throw new Error(out || "the sentinel did not answer OK");
+  if (out !== "OK") throw new Error(out || "the sentinel did not answer OK");
 
   return out;
 }
@@ -166,6 +167,8 @@ const POLL_MS = 3000;
 const STEP_TIMEOUT_MS = 10 * 60 * 1000;
 
 type FreshState = { object: RedisLike; nodes: RedisNode[] };
+
+class SentinelUnavailable extends Error {}
 
 async function freshState(object: RedisLike): Promise<FreshState> {
   const read = (await apiOf(object).get(descriptorOf(object))) as unknown as RedisLike | undefined;
@@ -230,7 +233,13 @@ export async function until(what: string, check: () => Promise<boolean>): Promis
 
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
 
-    if (await withTimeout(() => check()).catch(() => false)) return;
+    if (
+      await withTimeout(() => check()).catch((error: unknown) => {
+        if (error instanceof SentinelUnavailable) throw error;
+        return false;
+      })
+    )
+      return;
   }
 }
 
@@ -238,23 +247,34 @@ export async function until(what: string, check: () => Promise<boolean>): Promis
 export async function replicasSentinelsMiss(
   object: RedisLike,
   nodes: RedisNode[],
+  readSentinels: (namespace: string) => Promise<RedisLike[] | null> = async (namespace) =>
+    (await RedisSentinel.getApi().list({ namespace })) as unknown as RedisLike[] | null,
+  readPods: (namespace: string, sentinel: RedisLike) => Promise<PodLike[] | null> = async (
+    namespace,
+    sentinel,
+  ) =>
+    (await Renderer.K8sApi.podsApi.list(
+      { namespace },
+      { labelSelector: appSelector(sentinel) },
+    )) as unknown as PodLike[] | null,
 ): Promise<string[]> {
   const namespace = object.getNs() ?? "";
-  const sentinels = (await RedisSentinel.getApi().list({ namespace })) as unknown as
-    | RedisLike[]
-    | null;
+  const sentinels = await readSentinels(namespace);
   const replicas = currentNodes(nodes).filter((each) => each.role !== "master");
   const missed = new Set<string>();
 
   for (const sentinel of sentinelsOf(object, sentinels ?? [])) {
-    const pods = (await Renderer.K8sApi.podsApi.list(
-      { namespace },
-      { labelSelector: appSelector(sentinel) },
-    )) as unknown as PodLike[] | null;
+    const pods = await readPods(namespace, sentinel);
 
-    for (const node of nodesOf(sentinel, pods ?? [], []).filter(
-      (each) => each.ready && each.container,
-    )) {
+    const ready = nodesOf(sentinel, pods ?? [], []).filter((each) => each.ready && each.container);
+
+    if (ready.length === 0) {
+      throw new SentinelUnavailable(
+        `No ready pod of sentinel ${sentinel.getName()} to check its replicas. The master was not restarted.`,
+      );
+    }
+
+    for (const node of ready) {
       const listed = await execIn(
         namespace,
         node.name,

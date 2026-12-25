@@ -5,11 +5,13 @@ import { applicationCommands } from "../api/applications/cli";
 import {
   applicationState,
   describeAutoSyncState,
+  describeSource,
+  formatTime,
   managerOf,
   projectLinkOf,
 } from "../api/applications/drawers";
 import { shortenRevision } from "../api/applications/revisions";
-import type { ApplicationSource, ResourceStatus } from "../api/shared/types";
+import type { ResourceStatus } from "../api/shared/types";
 import { wasForced } from "../api/writes/patches";
 import { CommandsSection } from "../components/commands-section";
 import { DrawerLink } from "../components/drawer-link";
@@ -27,25 +29,6 @@ const {
   Navigation: { showDetails },
   K8sApi: { apiManager },
 } = Renderer;
-
-function formatTime(timestamp: string | undefined): string {
-  if (!timestamp) return "—";
-
-  const parsed = Date.parse(timestamp);
-
-  return Number.isNaN(parsed) ? timestamp : new Date(parsed).toLocaleString();
-}
-
-function describeSource(source: ApplicationSource): string {
-  const target = source.chart
-    ? `chart ${source.chart}`
-    : source.path && source.path !== "."
-      ? source.path
-      : "repository root";
-  const revision = source.targetRevision ? ` @ ${source.targetRevision}` : "";
-
-  return `${target}${revision}`;
-}
 
 /** The API path showDetails takes, not a details URL. */
 function selfLinkFor(resource: ResourceStatus): string | undefined {

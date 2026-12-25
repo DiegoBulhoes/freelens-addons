@@ -1,5 +1,5 @@
 import { observer } from "mobx-react";
-import { backupTime } from "../api/backups/backups";
+import { backupTime, restoreCheck } from "../api/backups/backups";
 import { backupsFromSchedule, describeCron, entriesOf } from "../api/backups/details";
 import { dropsInPostgres, type LogicalRow } from "../api/replication/logical";
 import { HOST_LIST_TITLES } from "../api/shared/host-links";
@@ -269,6 +269,8 @@ export const BackupDrawer = observer(
             </dd>
             <dt>Backup ID</dt>
             <dd className="CNPG-mono">{status?.backupId ?? "—"}</dd>
+            <dt>Restore check</dt>
+            <dd>{restoreCheck(backup)}</dd>
             {status?.error && (
               <>
                 <dt>Operator's error</dt>

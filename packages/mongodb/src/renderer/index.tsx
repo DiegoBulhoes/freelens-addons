@@ -4,12 +4,15 @@ import { isInstalled } from "./api/shared/installed";
 import type { OpenReplicaSets } from "./api/shared/navigation";
 import { MongoDBIcon } from "./icons/mongodb";
 import { OverviewPage } from "./pages/overview-page";
+import { PerformancePage } from "./pages/performance-page";
 import { ReplicaSetsPage } from "./pages/replica-sets-page";
 
 // Item ids start with `mongodb-`: the e2e harness drives the sidebar by data-testid suffix.
 const PAGES = {
   overview: "overview",
   replicaSets: "clusters",
+  performance: "performance",
+  metrics: "metrics",
 } as const;
 
 // A card opens the list on a filter; a row opens its cluster's drawer by namespace and name.
@@ -28,11 +31,44 @@ export default class MongoDBRenderer extends Renderer.LensExtension {
       filter: params.filter ?? "",
     });
 
-  override clusterPages = [
+  private openPerformance = (namespace: string, name: string, target = "") =>
+    void this.navigate(PAGES.metrics, { namespace, name, target });
+
+  private openMetrics = (namespace: string, name: string) => this.openPerformance(namespace, name);
+
+  private openDatabase = (key: string) => {
+    const [namespace = "", name = ""] = key.split("/");
+    this.openMetrics(namespace, name);
+  };
+
+  override clusterPages: Renderer.LensExtension["clusterPages"] = [
     {
       id: PAGES.overview,
       components: {
-        Page: () => <OverviewPage openReplicaSets={this.openReplicaSets} />,
+        Page: () => (
+          <OverviewPage
+            openReplicaSets={this.openReplicaSets}
+            openPerformance={this.openPerformance}
+          />
+        ),
+      },
+    },
+    {
+      id: PAGES.metrics,
+      params: { namespace: "", name: "", target: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => (
+          <PerformancePage {...props} openDatabase={this.openDatabase} />
+        ),
+      },
+    },
+    {
+      id: PAGES.performance,
+      params: { namespace: "", name: "", target: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => (
+          <PerformancePage {...props} openDatabase={this.openDatabase} />
+        ),
       },
     },
     {
@@ -40,7 +76,9 @@ export default class MongoDBRenderer extends Renderer.LensExtension {
       params: LIST_PARAMS,
       components: {
         // Freelens 2 wraps Page in observer, and an observer passed here fails the registration.
-        Page: (props: Common.Types.PageComponentProps) => <ReplicaSetsPage {...props} />,
+        Page: (props: Common.Types.PageComponentProps) => (
+          <ReplicaSetsPage {...props} openMetrics={this.openMetrics} />
+        ),
       },
     },
   ];
@@ -58,6 +96,7 @@ export default class MongoDBRenderer extends Renderer.LensExtension {
     ...(
       [
         ["overview", "Overview"],
+        ["metrics", "Metrics"],
         ["replicaSets", "Clusters"],
       ] as const
     ).map(([page, title]) => ({

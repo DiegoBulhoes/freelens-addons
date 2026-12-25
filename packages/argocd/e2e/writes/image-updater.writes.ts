@@ -4,8 +4,10 @@ import {
   clickMenuItem,
   clickSidebar,
   clickWhenShown,
+  dialogText,
   openWorkbench,
   pressChip,
+  textOf,
   typeInto,
   waitFor,
 } from "../../../../build/e2e/freelens";
@@ -70,33 +72,35 @@ describe("ArgoCD writes, checked in the cluster", () => {
     });
   });
 
-  it("edits the image of the retired rule, and Undo puts it back", async () => {
-    const before = (await get(`${RULES}/retired`))?.spec?.applicationRefs?.[0]?.images?.[0];
+  const retiredPath = `${RULES}/retired`;
+  const retiredImage = async () =>
+    (await get(retiredPath))?.spec?.applicationRefs?.[0]?.images?.[0];
 
+  const restoreRetiredImage = (before: Awaited<ReturnType<typeof retiredImage>>) =>
     putBack(async () => {
-      const now = (await get(`${RULES}/retired`))?.spec?.applicationRefs?.[0]?.images?.[0];
-
-      if (JSON.stringify(now) === JSON.stringify(before)) return;
+      if (JSON.stringify(await retiredImage()) === JSON.stringify(before)) return;
       await restore(
         session,
         frame,
         "PATCH",
-        `${RULES}/retired`,
+        retiredPath,
         [{ op: "replace", path: "/spec/applicationRefs/0/images/0", value: before }],
         JSON_PATCH,
       );
     });
 
+  const openRetiredImageEdit = async (imageName: string) => {
+    const constraint = imageName.slice(imageName.lastIndexOf(":") + 1);
     await clickSidebar(session, frame, "image-updater-images", ["argocd", "argocd-image-updater"]);
-    await waitFor("the images", async () =>
-      (await js<number>(
-        `document.querySelectorAll('[data-section="image-updater-images"] tbody tr').length`,
-      )) > 0
-        ? true
-        : undefined,
-    );
-    await js(
-      `[...document.querySelectorAll('[data-section="image-updater-images"] tbody tr')].find((row) => row.textContent.includes("legacy-api")).querySelector(".ArgoCD-table__actions i.Icon").click()`,
+    await waitFor("the retired image's menu", () =>
+      js<boolean>(`(() => {
+        const row = [...document.querySelectorAll('[data-section="image-updater-images"] tbody tr')]
+          .find((each) => each.textContent.includes("legacy-api")
+            && each.textContent.includes(${JSON.stringify(constraint)}));
+        const menu = row?.querySelector(".ArgoCD-table__actions i.Icon");
+        menu?.click();
+        return Boolean(menu);
+      })()`),
     );
     await clickMenuItem(session, frame, "Edit");
     await waitFor("the fields", async () =>
@@ -106,19 +110,73 @@ describe("ArgoCD writes, checked in the cluster", () => {
         ? true
         : undefined,
     );
+  };
+
+  it.each([
+    ["Version constraint", "repo:5.2", "The constraint is only the part after the colon"],
+    ["Allowed tags", "[", "Allowed tags is not a valid regular expression."],
+  ])("rejects an invalid %s before it reaches the API", async (field, value, problem) => {
+    const before = await retiredImage();
+    expect(before?.imageName).toBeTruthy();
+
+    restoreRetiredImage(before);
+
+    await openRetiredImageEdit(before.imageName);
+    await typeInto(session, frame, `.ConfirmDialog input[aria-label="${field}"]`, value);
+    await waitFor("the inline validation error", async () => {
+      const text = await textOf(session, frame, ".ConfirmDialog .ArgoCD-text--critical");
+      return text.includes(problem) ? text : undefined;
+    });
+
+    const patches: string[] = [];
+    const stop = session.on<{ request: { method: string; url: string } }>(
+      "Network.requestWillBeSent",
+      ({ request }) => {
+        if (request.method === "PATCH" && new URL(request.url).pathname.endsWith(retiredPath)) {
+          patches.push(request.url);
+        }
+      },
+    );
+    try {
+      await session.send("Network.enable");
+      await confirmDialog(session, frame, "Save");
+      const escaped = problem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      await notificationMatching(session, frame, new RegExp(`Nothing saved\\. ${escaped}`));
+      expect(await retiredImage()).toEqual(before);
+      expect(patches).toEqual([]);
+    } finally {
+      stop();
+      await session.send("Network.disable");
+    }
+  });
+
+  it("edits the image of the retired rule, and Undo puts it back", async () => {
+    const before = await retiredImage();
+    expect(before?.imageName).toBeTruthy();
+    restoreRetiredImage(before);
+
+    await openRetiredImageEdit(before.imageName);
     await typeInto(
       session,
       frame,
       '.ConfirmDialog input[aria-label="Version constraint"]',
       "5.2.x",
     );
+    const allowTags = String.raw`^5\.2\.[0-9]+$`;
+    await typeInto(
+      session,
+      frame,
+      '.ConfirmDialog input[aria-label="Allowed tags"]',
+      ` ${allowTags} `,
+    );
     await pressChip(session, frame, ".ConfirmDialog .ArgoCD-filter", "newest-build");
     await confirmDialog(session, frame, "Save");
     await notificationMatching(session, frame, /Changed legacy-api in retired to newest-build/);
 
-    const edited = (await get(`${RULES}/retired`))?.spec?.applicationRefs?.[0]?.images?.[0];
+    const edited = await retiredImage();
     expect(edited?.imageName).toBe("ghcr.io/stefanprodan/podinfo:5.2.x");
     expect(edited?.commonUpdateSettings?.updateStrategy).toBe("newest-build");
+    expect(edited?.commonUpdateSettings?.allowTags).toBe(allowTags);
 
     await clickUndo(
       session,
@@ -126,9 +184,38 @@ describe("ArgoCD writes, checked in the cluster", () => {
       /Changed legacy-api in retired/,
       /Put legacy-api in retired back/,
     );
-    expect((await get(`${RULES}/retired`))?.spec?.applicationRefs?.[0]?.images?.[0]).toEqual(
-      before,
+    expect(await retiredImage()).toEqual(before);
+  });
+
+  it("rejects a stale edit and preserves the image changed after opening the dialog", async () => {
+    const before = await retiredImage();
+    expect(before?.imageName).toBeTruthy();
+    restoreRetiredImage(before);
+
+    await openRetiredImageEdit(before.imageName);
+    await typeInto(
+      session,
+      frame,
+      '.ConfirmDialog input[aria-label="Version constraint"]',
+      "5.2.x",
     );
+
+    const imageNamePath = "/spec/applicationRefs/0/images/0/imageName";
+    const newerName = "ghcr.io/stefanprodan/podinfo:5.3.x";
+    expect(before.imageName).not.toBe(newerName);
+    await restore(
+      session,
+      frame,
+      "PATCH",
+      retiredPath,
+      [{ op: "replace", path: imageNamePath, value: newerName }],
+      JSON_PATCH,
+    );
+    expect((await retiredImage())?.imageName).toBe(newerName);
+
+    await confirmDialog(session, frame, "Save");
+    await notificationMatching(session, frame, /Could not save legacy-api/);
+    expect(await retiredImage()).toEqual({ ...before, imageName: newerName });
   });
 
   it("undoes podinfo-patches' update by pinning the old tag, and Undo moves it forward again", async () => {
@@ -184,6 +271,13 @@ describe("ArgoCD writes, checked in the cluster", () => {
       `[...document.querySelectorAll('[data-section="image-updater-updates"] tbody tr')].find((row) => row.textContent.includes("podinfo-patches")).querySelector(".ArgoCD-table__actions i.Icon").click()`,
     );
     await clickMenuItem(session, frame, "Undo");
+    const choices = ".ConfirmDialog .ArgoCD-filter";
+    expect(await dialogText(session, frame)).toContain("Nothing newer is picked up meanwhile.");
+    await pressChip(session, frame, choices, "Skip 6.14.1 only");
+    expect(await dialogText(session, frame)).toContain(
+      "The rule ignores 6.14.1 and keeps updating.",
+    );
+    await pressChip(session, frame, choices, "Pin to 6.13.0");
     await confirmDialog(session, frame, "Undo");
     await notificationMatching(
       session,

@@ -21,7 +21,7 @@ export async function clusterObject(
 
 // Only to put the seed back; a POST re-creating a deleted object passes contentType "application/json".
 export async function restore(
-  session: Session,
+  session: Pick<Session, "evaluate">,
   contextId: number,
   method: "PATCH" | "DELETE" | "POST",
   apiPath: string,
@@ -34,8 +34,8 @@ export async function restore(
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  // Gone already is fine when putting back; a create that 404s has nowhere to go.
-  if (reply.status >= 300 && !(reply.status === 404 && method !== "POST")) {
+  // A missing object only satisfies a cleanup that intended to delete it.
+  if (reply.status >= 300 && !(reply.status === 404 && method === "DELETE")) {
     throw new Error(`${method} ${apiPath}: ${reply.status} ${reply.body.slice(0, 200)}`);
   }
 }
@@ -69,9 +69,74 @@ export function untilCluster<T>(
   );
 }
 
+function collectExec(socket: WebSocket, pod: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const stdout = new TextDecoder();
+    const stderr = new TextDecoder();
+    const statusDecoder = new TextDecoder();
+    let output = "";
+    let errors = "";
+    let statusText = "";
+
+    const timeout = setTimeout(() => {
+      reject(new Error(`exec into ${pod} timed out`));
+      socket.close();
+    }, 15_000);
+
+    socket.binaryType = "arraybuffer";
+    socket.onmessage = (event) => {
+      const frame = new Uint8Array(event.data);
+      const payload = frame.subarray(1);
+
+      if (frame[0] === 1) output += stdout.decode(payload, { stream: true });
+      if (frame[0] === 2) errors += stderr.decode(payload, { stream: true });
+      if (frame[0] === 3) statusText += statusDecoder.decode(payload, { stream: true });
+    };
+    socket.onerror = () => {
+      clearTimeout(timeout);
+      reject(new Error(`exec into ${pod}: WebSocket error`));
+    };
+    socket.onclose = (event) => {
+      clearTimeout(timeout);
+
+      if (!statusText || !event.wasClean) {
+        reject(
+          new Error(
+            `exec into ${pod}: WebSocket closed (code ${event.code}) ${event.reason || "without completing the stream"}`,
+          ),
+        );
+        return;
+      }
+
+      try {
+        const status = JSON.parse(statusText + statusDecoder.decode()) as {
+          status?: string;
+          message?: string;
+          reason?: string;
+          details?: { causes?: { reason?: string; message?: string }[] };
+        };
+
+        if (status.status === "Success") {
+          resolve(output + stdout.decode());
+          return;
+        }
+
+        const exit = status.details?.causes?.find((cause) => cause.reason === "ExitCode")?.message;
+        const reason =
+          status.message || (exit && `exit code ${exit}`) || status.reason || "command failed";
+        const details = (errors + stderr.decode()).trim();
+
+        reject(new Error(`exec into ${pod}: ${reason}${details ? ` (${details})` : ""}`));
+      } catch (error) {
+        reject(new Error(`exec into ${pod}: invalid Kubernetes exec status`, { cause: error }));
+      }
+    };
+  });
+}
+
 /** Runs a command in a container through the window's proxy, as kubectl exec does; returns stdout. */
 export function execIn(
-  session: Session,
+  session: Pick<Session, "evaluate">,
   contextId: number,
   namespace: string,
   pod: string,
@@ -87,21 +152,30 @@ export function execIn(
   const path = `/api-kube/api/v1/namespaces/${namespace}/pods/${pod}/exec?${query}`;
 
   return session.evaluate<string>(
-    `new Promise((resolve, reject) => {
-      const socket = new WebSocket(location.origin.replace(/^http/, "ws") + ${JSON.stringify(path)}, ["v4.channel.k8s.io"]);
-      const decoder = new TextDecoder();
-      let stdout = "";
-      socket.binaryType = "arraybuffer";
-      socket.onmessage = (event) => {
-        const frame = new Uint8Array(event.data);
-        if (frame[0] === 1) stdout += decoder.decode(frame.slice(1));
-      };
-      socket.onerror = () => reject(new Error("exec into ${pod} failed"));
-      socket.onclose = () => resolve(stdout);
-      setTimeout(() => { socket.close(); reject(new Error("exec into ${pod} timed out")); }, 15000);
-    })`,
+    `(${collectExec.toString()})(new WebSocket(location.origin.replace(/^http/, "ws") + ${JSON.stringify(path)}, ["v4.channel.k8s.io"]), ${JSON.stringify(pod)})`,
     contextId,
   );
+}
+
+export function assertPodReplacement(
+  pods: KubeObject[],
+  name: string,
+  previousUid: string | undefined,
+): void {
+  if (!previousUid) throw new Error(`${name}: missing UID before the restart`);
+
+  const pod = pods.find((each) => each.metadata?.name === name);
+  const uid = pod?.metadata?.uid;
+
+  if (typeof uid !== "string" || !uid) throw new Error(`${name}: no replacement pod with a UID`);
+  if (uid === previousUid) throw new Error(`${name}: still has its previous UID`);
+  if (
+    !pod?.status?.conditions?.some(
+      (condition: KubeObject) => condition.type === "Ready" && condition.status === "True",
+    )
+  ) {
+    throw new Error(`${name}: replacement is not Ready`);
+  }
 }
 
 export const startTime = (pod: KubeObject | undefined): number =>

@@ -123,7 +123,7 @@ Copy the templates with the placeholders filled:
 ```bash
 SKILL=<path to this skill>
 DEST=<where extensions live>/<name>
-SUB='s/__PACKAGE__/<package>/g; s/__NAME__/<name>/g; s/__Name__/<Name>/g; s/__TITLE__/<Title>/g; s/__DESCRIPTION__/<description>/g'
+SUB='s|__PACKAGE__|<package>|g; s|__NAME__|<name>|g; s|__Name__|<Name>|g; s|__TITLE__|<Title>|g; s|__DESCRIPTION__|<description>|g'
 
 for f in $(cd "$SKILL/templates" && find . -type f -not -path './docs/*'); do
   out="$DEST/$(echo "$f" | sed 's#^\./##; s#icons/icon.tsx#icons/<name>.tsx#; s#styles/extension.css#styles/<name>.css#')"
@@ -139,6 +139,9 @@ Then adapt to the repository:
 - Existing `test/support/freelens-host.ts`: copy theirs.
 - `design.css`: run the repository's copy-design-standard.sh, or `$SKILL/scripts/copy-design-standard.sh <where extensions live>`.
 - Do not copy another extension's hooks or stores. Start from the template's `hooks/load-stores.ts` and write what this one needs.
+- On a list with `onOpen`, mark its name column `opensRow: true`. Save the `returnFocus`
+  callback passed to `onOpen` and call it when the details drawer closes; selection and menus
+  remain separate controls.
 
 Where files go, the same in every extension:
 

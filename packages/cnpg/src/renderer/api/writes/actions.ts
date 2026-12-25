@@ -35,17 +35,25 @@ import {
   instanceRefusal,
   instanceRestart,
   instanceRestartRefusal,
-  notAReplica,
-  podReplaced,
   promotePatch,
   promoteRefusal,
+  restartReplicaBatch,
   unlessNotFound,
+  untilReplaced,
 } from "./operations";
 
-async function okJson<T>(response: Response): Promise<T> {
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
+function readJson<T>(url: string, headers?: HeadersInit): Promise<T> {
+  return withTimeout(async (signal) => {
+    const response = await fetch(url, { headers, signal });
 
-  return (await response.json()) as T;
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
+
+    return (await response.json()) as T;
+  }).catch((error: unknown) => {
+    throw new Error(`${url}: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    });
+  });
 }
 
 interface StatusCapable {
@@ -120,29 +128,30 @@ export async function openTerminal(title: string, command: string): Promise<void
   await Renderer.Component.terminalStore.sendCommand(command, { enter: true, tabId: tab.id });
 }
 
-const POLL_MS = 3000;
-const REPLICA_TIMEOUT_MS = 10 * 60 * 1000;
+async function deleteReplicaForRestart(name: string, namespace: string | undefined) {
+  const { podsApi } = Renderer.K8sApi;
+  const pod = await podsApi.get({ name, namespace });
+  const uid = pod?.metadata.uid;
 
-async function untilReplaced(
-  replica: string,
-  namespace: string | undefined,
-  deletedUid: string | undefined,
-  deletedAt: number,
-): Promise<void> {
-  for (;;) {
-    if (Date.now() - deletedAt > REPLICA_TIMEOUT_MS) {
-      throw new Error(
-        `${replica} was not Ready again within 10 minutes; the rest were left as they were`,
-      );
+  if (!uid) throw new Error(`Could not restart ${name}: the pod UID could not be read.`);
+
+  try {
+    await podsApi.delete({ name, namespace, deleteOptions: { preconditions: { uid } } });
+  } catch (error) {
+    const status = error as { code?: number; error?: { code?: number } } | null | undefined;
+
+    if (status?.error?.code === 409 || status?.code === 409) {
+      throw new Error(`Could not restart ${name}: the pod changed before deletion.`, {
+        cause: error,
+      });
     }
-
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-
-    const pod = await Renderer.K8sApi.podsApi.get({ name: replica, namespace }).catch(() => null);
-
-    if (podReplaced((pod ?? undefined) as PodLike | undefined, deletedUid)) return;
+    throw error;
   }
+
+  return uid;
 }
+
+const POLL_MS = 3000;
 
 /** One at a time, so the cluster never loses more than one replica's reads. */
 export async function restartReplicas(
@@ -152,21 +161,20 @@ export async function restartReplicas(
 ): Promise<void> {
   const namespace = cluster.getNs();
 
-  for (const replica of replicas) {
-    const skip = notAReplica(await freshCluster(cluster), replica);
+  await restartReplicaBatch(
+    replicas,
+    () => freshCluster(cluster),
+    async (replica) => {
+      const deletedAt = Date.now();
+      const deletedUid = await deleteReplicaForRestart(replica, namespace);
+      await untilReplaced(replica, deletedUid, deletedAt, async () => {
+        await new Promise((resolve) => setTimeout(resolve, POLL_MS));
 
-    if (skip) throw new Error(`Stopped before ${replica}: ${skip} The rest were left as they were`);
-
-    const before = await Renderer.K8sApi.podsApi.get({ name: replica, namespace });
-    const deletedUid = (before as PodLike | null)?.metadata.uid;
-
-    const deletedAt = Date.now();
-
-    await Renderer.K8sApi.podsApi.delete({ name: replica, namespace });
-    await untilReplaced(replica, namespace, deletedUid, deletedAt);
-
-    onRestarted(replica);
-  }
+        return (await Renderer.K8sApi.podsApi.get({ name: replica, namespace })) as PodLike | null;
+      });
+    },
+    onRestarted,
+  );
 }
 
 export async function deleteBackup(backup: BackupLike): Promise<void> {
@@ -252,7 +260,7 @@ export async function restartInstance(cluster: ClusterLike, instance: string): P
   const plan = instanceRestart(fresh, instance);
 
   if (plan.kind === "in-place") await patchClusterStatus(cluster, plan.patch);
-  else await Renderer.K8sApi.podsApi.delete({ name: plan.pod, namespace: cluster.getNs() });
+  else await deleteReplicaForRestart(plan.pod, cluster.getNs());
 }
 
 /** As `kubectl cnpg destroy`: the pod, its jobs, then its volumes; the operator makes a new instance. */
@@ -303,16 +311,11 @@ export async function readMetrics(cluster: ClusterLike, pod: string): Promise<st
 /** Metadata only, each namespace on its own: no Secret value reaches the renderer. */
 export async function listSecretNames(namespaces: string[]): Promise<Map<string, SecretListing>> {
   const results = await Promise.allSettled(
-    namespaces.map(async (namespace) => {
-      const response = await withTimeout((signal) =>
-        fetch(`/api-kube/api/v1/namespaces/${namespace}/secrets`, {
-          headers: { Accept: METADATA_ONLY },
-          signal,
-        }),
-      );
-
-      return okJson<PartialObjectMetadataList>(response);
-    }),
+    namespaces.map((namespace) =>
+      readJson<PartialObjectMetadataList>(`/api-kube/api/v1/namespaces/${namespace}/secrets`, {
+        Accept: METADATA_ONLY,
+      }),
+    ),
   );
 
   return settledListings(namespaces, results);

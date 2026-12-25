@@ -21,7 +21,15 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "vitest run --config e2e/vitest.config.ts",
-    "test:e2e-writes": "vitest run --config e2e/writes.config.ts"
+    "test:e2e-writes": "vitest run --config e2e/writes.config.ts",
+    "prebuild": "node ../../scripts/generate-renderer.mjs",
+    "prewatch": "node ../../scripts/generate-renderer.mjs",
+    "pretype:check": "node ../../scripts/generate-renderer.mjs",
+    "pretest": "node ../../scripts/generate-renderer.mjs",
+    "pretest:watch": "node ../../scripts/generate-renderer.mjs",
+    "pretest:coverage": "node ../../scripts/generate-renderer.mjs",
+    "pretest:e2e": "node ../../scripts/generate-renderer.mjs",
+    "pretest:e2e-writes": "node ../../scripts/generate-renderer.mjs"
   },
   "devDependencies": {
     "@freelensapp/extensions": "^2.0.0",

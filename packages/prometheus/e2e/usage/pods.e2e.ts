@@ -14,7 +14,6 @@ import {
 } from "../../../../build/e2e/freelens";
 import {
   activeChip,
-  cellOf,
   chooseInFilter,
   DRAWER,
   drawerTerms,
@@ -30,7 +29,8 @@ import {
   rowsOf,
   USAGE_GROUP,
 } from "../support/lists";
-import { METRIC_CHIPS, resetUsage, usageReads } from "../support/prometheus";
+import { drawerReads, METRIC_CHIPS, resetUsage, usageReads } from "../support/prometheus";
+import { NETWORK_POD, NETWORK_POD_KEY, withHostNetworkRead } from "../support/usage-network";
 
 // Figures are the dev cluster's, so only their shape is checked.
 
@@ -47,7 +47,18 @@ describe("the Usage pages", () => {
 
   afterAll(() => session?.close());
 
-  const { podStarting, untilCell } = usageReads(() => ({ session, frame }));
+  const { untilCell } = usageReads(() => ({ session, frame }));
+  const { factOf } = drawerReads(() => ({ session, frame }));
+  const networkChart = `${DRAWER} [data-section="prometheus-usage-pod-network"]`;
+  const openNetworkPod = () =>
+    openRow(
+      session,
+      frame,
+      LISTS.pods,
+      NETWORK_POD_KEY,
+      `Pod: ${NETWORK_POD}`,
+      '[data-section="prometheus-usage-pod"]',
+    );
 
   describe("Pods", () => {
     it("shows the seed Prometheus's CPU and memory, and its volume's share", async () => {
@@ -62,19 +73,6 @@ describe("the Usage pages", () => {
       expect(await untilCell(PODS, key, "Volumes", /^\d+%$/)).toMatch(/^\d+%$/);
       expect(await countOf(session, frame, NOTICE)).toBe(0);
     }, 180_000);
-
-    it("leaves a host-network pod's network out", async () => {
-      await openList(session, frame, LISTS.pods);
-
-      const name = await podStarting("monitoring", "node-exporter-");
-
-      expect(await cellOf(session, frame, PODS, `monitoring/${name}`, "Net rx")).toBe(
-        "host network",
-      );
-      expect(await cellOf(session, frame, PODS, `monitoring/${name}`, "Net tx")).toBe(
-        "host network",
-      );
-    }, 90_000);
 
     it("charts the top pods by the measure its chips pick", async () => {
       await clickSidebar(session, frame, LISTS.pods.page, USAGE_GROUP);
@@ -118,19 +116,14 @@ describe("the Usage pages", () => {
       expect(await countOf(session, frame, rowsOf(PODS))).toBeGreaterThan(1);
     }, 120_000);
 
-    it("opens a pod's drawer, with its request and limit beside its use and no network chart for host network", async () => {
+    it("shows pod network metrics, requests and limits, and opens its host Nodes list", async () => {
       await openList(session, frame, LISTS.pods);
-
-      const name = await podStarting("monitoring", "node-exporter-");
-
-      await openRow(
-        session,
-        frame,
-        LISTS.pods,
-        `monitoring/${name}`,
-        `Pod: ${name}`,
-        '[data-section="prometheus-usage-pod"]',
-      );
+      const rate = /^\d+(\.\d+)? (B|KiB|MiB|GiB)\/s$/;
+      await untilCell(PODS, NETWORK_POD_KEY, "Net rx", rate);
+      await untilCell(PODS, NETWORK_POD_KEY, "Net tx", rate);
+      await untilCell(PODS, NETWORK_POD_KEY, "CPU", /^\d/);
+      await untilCell(PODS, NETWORK_POD_KEY, "Memory", /^\d/);
+      await openNetworkPod();
 
       expect(await drawerTerms(session, frame)).toEqual(
         expect.arrayContaining([
@@ -143,18 +136,12 @@ describe("the Usage pages", () => {
           "Host list",
         ]),
       );
-      expect(
-        await session.evaluate<string>(
-          `[...document.querySelectorAll('${DRAWER} .Prometheus-facts dt')].find((each) => each.textContent.trim() === "Network")?.nextElementSibling?.textContent ?? ""`,
-          frame,
-        ),
-      ).toMatch(/^Host network/);
-      expect(
-        await countOf(session, frame, `${DRAWER} [data-section="prometheus-usage-pod-cpu"]`),
-      ).toBe(1);
-      expect(
-        await countOf(session, frame, `${DRAWER} [data-section="prometheus-usage-pod-network"]`),
-      ).toBe(0);
+      expect(await factOf("CPU")).toMatch(/^\d+(\.\d+)?m? · req 1m · lim 10m$/);
+      expect(await factOf("Memory")).toMatch(
+        /^\d+(\.\d+)? (B|KiB|MiB|GiB) · req 1 MiB · lim 8 MiB$/,
+      );
+      expect(await factOf("Network")).toMatch(/^rx \d+.* · tx \d/);
+      expect(await countOf(session, frame, networkChart)).toBe(1);
       expect(await designViolations(session, frame, "Prometheus")).toEqual([]);
 
       await clickWhenShown(session, frame, `${DRAWER} .Prometheus-link`, DEV_NODE);
@@ -166,6 +153,22 @@ describe("the Usage pages", () => {
       });
 
       expect(decodeURIComponent(landed)).toContain(`search=${DEV_NODE}`);
+    }, 180_000);
+
+    it("omits node-wide counters from the pod table and drawer for a host-network read", async () => {
+      await clickSidebar(session, frame, LISTS.nodes.page, USAGE_GROUP);
+      await withHostNetworkRead(session, frame, async () => {
+        await openList(session, frame, LISTS.pods);
+        await untilCell(PODS, NETWORK_POD_KEY, "Net rx", /^host network$/);
+        await untilCell(PODS, NETWORK_POD_KEY, "Net tx", /^host network$/);
+        await openNetworkPod();
+
+        expect(await factOf("Network")).toMatch(/^Host network: its counters are the node's/);
+        expect(
+          await countOf(session, frame, `${DRAWER} [data-section="prometheus-usage-pod-cpu"]`),
+        ).toBe(1);
+        expect(await countOf(session, frame, networkChart)).toBe(0);
+      });
     }, 180_000);
   });
 

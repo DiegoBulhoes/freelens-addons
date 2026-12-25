@@ -2,7 +2,14 @@ import { isHibernated } from "../clusters/clusters";
 import type { ClusterRow } from "../overview/attention";
 import type { Verdict } from "./verdict";
 
-export type Page = "clusters" | "backups" | "schedules" | "poolers" | "logical";
+export type Page =
+  | "metrics"
+  | "performance"
+  | "clusters"
+  | "backups"
+  | "schedules"
+  | "poolers"
+  | "logical";
 
 /** The one row a list opens the drawer of, or, for Backups, the cluster it narrows to. */
 export interface RowParams {
@@ -10,6 +17,7 @@ export interface RowParams {
   namespace?: string;
   name?: string;
   cluster?: string;
+  target?: string;
 }
 
 export type OpenPage = (page: Page, params?: RowParams & { filter?: string }) => void;

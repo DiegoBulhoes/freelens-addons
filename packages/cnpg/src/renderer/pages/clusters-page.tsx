@@ -1,3 +1,4 @@
+import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { backupManifest } from "../api/backups/backup-manifests";
 import { failedBackupOf } from "../api/backups/causes";
@@ -36,6 +37,10 @@ import { useInstanceStatuses } from "../hooks/use-instance-statuses";
 import { useNamedRow, useRequestedFilter } from "../hooks/use-list-params";
 import { useSecretNames } from "../hooks/use-secret-names";
 import type { ListPageRouteProps } from "./list-params";
+
+const {
+  Component: { Icon, MenuItem },
+} = Renderer;
 
 export const ClustersPage = observer(({ params, open }: ListPageRouteProps) => {
   const stores = useCnpgStores("clusters");
@@ -204,6 +209,14 @@ export const ClustersPage = observer(({ params, open }: ListPageRouteProps) => {
       columns={columns}
       keyOf={(row) => keyOf(row.cluster)}
       searchTexts={clusterSearchTexts}
+      menu={({ cluster }) => (
+        <MenuItem
+          onClick={() => open("metrics", { namespace: cluster.getNs(), name: cluster.getName() })}
+        >
+          <Icon material="bar_chart" />
+          <span className="title">View metrics</span>
+        </MenuItem>
+      )}
       onOpen={(row) => setSelectedKey(keyOf(row.cluster))}
       empty={emptyText(
         stores.load,

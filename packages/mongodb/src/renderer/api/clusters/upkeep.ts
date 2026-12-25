@@ -199,7 +199,7 @@ export function securityOf(rs: ReplicaSetLike): { label: string; value: string }
   return [
     { label: "Authentication", value: modes.length > 0 ? modes.join(", ") : "None" },
     {
-      label: "Metrics",
+      label: "Prometheus metrics",
       value: rs.spec.prometheus ? `Prometheus on port ${rs.spec.prometheus.port ?? 9216}` : "Off",
     },
   ];

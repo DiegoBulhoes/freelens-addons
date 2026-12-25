@@ -108,6 +108,7 @@ export function restartReplicasRefusal(cluster: ClusterLike): string | undefined
   if (cluster.status?.phase !== HEALTHY_PHASE) {
     return `${cluster.getName()} is "${cluster.status?.phase ?? "unknown"}". Restart its replicas once it is healthy.`;
   }
+  if (!cluster.status.currentPrimary) return `${cluster.getName()} has no known primary.`;
   if (replicaNames(cluster).length === 0) return `${cluster.getName()} has no replica.`;
 
   return undefined;
@@ -115,10 +116,32 @@ export function restartReplicasRefusal(cluster: ClusterLike): string | undefined
 
 /** Why an instance must not be touched as a replica now, read from the cluster just fetched. */
 export function notAReplica(fresh: ClusterLike, instance: string): string | undefined {
+  const refused = restartReplicasRefusal(fresh);
+
+  if (refused) return refused;
   if (instance === fresh.status?.currentPrimary) return `${instance} is the primary now.`;
   if (instance === fresh.status?.targetPrimary) return `${instance} is being promoted.`;
+  if (!replicaNames(fresh).includes(instance)) return `${instance} is no longer a replica.`;
 
   return undefined;
+}
+
+export async function restartReplicaBatch(
+  replicas: string[],
+  readCluster: () => Promise<ClusterLike>,
+  restart: (replica: string) => Promise<void>,
+  onRestarted: (replica: string) => void,
+): Promise<void> {
+  for (const replica of replicas) {
+    const refusal = notAReplica(await readCluster(), replica);
+
+    if (refusal) {
+      throw new Error(`Stopped before ${replica}: ${refusal} The rest were left as they were`);
+    }
+
+    await restart(replica);
+    onRestarted(replica);
+  }
 }
 
 /** A replica restarts by having its pod deleted; it is back once a pod with another uid is Ready. */
@@ -126,6 +149,35 @@ export function podReplaced(pod: PodLike | undefined, deletedUid: string | undef
   const uid = pod?.metadata.uid;
 
   return uid !== undefined && uid !== deletedUid && isReady(pod);
+}
+
+const REPLICA_TIMEOUT_MS = 10 * 60 * 1000;
+
+export async function untilReplaced(
+  replica: string,
+  deletedUid: string | undefined,
+  deletedAt: number,
+  pollPod: () => Promise<PodLike | null>,
+  now = Date.now,
+): Promise<void> {
+  while (now() - deletedAt <= REPLICA_TIMEOUT_MS) {
+    try {
+      const pod = await pollPod();
+
+      if (podReplaced(pod ?? undefined, deletedUid)) return;
+    } catch (error) {
+      if (!isNotFound(error)) {
+        throw new Error(
+          `Could not observe the replacement of ${replica}: ${reasonOf(error)}. The remaining replicas were left as they were.`,
+          { cause: error },
+        );
+      }
+    }
+  }
+
+  throw new Error(
+    `${replica} was not Ready again within 10 minutes; the rest were left as they were`,
+  );
 }
 
 /** A Kubernetes Status of 404, as the host's API client throws it. */

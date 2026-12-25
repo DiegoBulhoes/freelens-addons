@@ -1,8 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Session } from "../../../../build/e2e/cdp";
 import { designViolations } from "../../../../build/e2e/design";
-import { type ErrorLog, hoverForTooltip, openWorkbench } from "../../../../build/e2e/freelens";
-import { closeDrawer as closeDrawerOf, openRow as openRowOf } from "../support/cert-manager";
+import {
+  clickWhenShown,
+  type ErrorLog,
+  hoverForTooltip,
+  openWorkbench,
+  waitFor,
+} from "../../../../build/e2e/freelens";
+import {
+  closeDrawer as closeDrawerOf,
+  drawerOpen,
+  openRow as openRowOf,
+} from "../support/cert-manager";
 import { DRAWER, drawerIcon } from "../support/lists";
 
 // [page, list section, drawer section, facts it must hold, title-bar icons]
@@ -32,7 +42,15 @@ const LISTS: [page: string, list: string, section: string, facts: string[], icon
     "cert-manager-unmanaged",
     "secrets",
     "cert-manager-secret",
-    ["Namespace", "Type", "Created", "Served by", "cert-manager annotations", "Host list"],
+    [
+      "Namespace",
+      "Type",
+      "Created",
+      "Served by",
+      "Gateway listeners",
+      "cert-manager annotations",
+      "Host list",
+    ],
     [],
   ],
 ];
@@ -132,6 +150,92 @@ describe("opening a row of each cert-manager list", () => {
     },
     90_000,
   );
+
+  const exactCell = (name: string) =>
+    `[...each.querySelectorAll("td")].some((cell) => cell.textContent.trim() === ${JSON.stringify(name)})`;
+
+  const facts = async (section: string) => {
+    const entries = await session.evaluate<[string, string][]>(
+      `[...document.querySelectorAll('${DRAWER} [data-section="${section}"] .CertManager-facts dt')]
+        .map((term) => [term.textContent.trim(), term.nextElementSibling.textContent.trim()])`,
+      frame,
+    );
+
+    return new Map(entries);
+  };
+
+  it("describes a missing TLS Secret without linking to it", async () => {
+    const section = "cert-manager-served";
+    await openRow("cert-manager-unmanaged", "served", section, exactCell("missing-secret"));
+    try {
+      const shown = await waitFor("the missing Secret verdict", async () => {
+        const current = await facts(section);
+        return current.get("Secret") === "nowhere-tls (does not exist)" ? current : undefined;
+      });
+      expect(shown.get("Hosts")).toBe("missing.demo.test");
+      expect(shown.get("Certificate")).toBe("None writes this Secret");
+      expect(
+        await session.evaluate<boolean>(
+          `[...document.querySelectorAll('${DRAWER} [data-section="${section}"] button')].some((link) => link.textContent.trim() === "nowhere-tls")`,
+          frame,
+        ),
+      ).toBe(false);
+    } finally {
+      await closeDrawer(section);
+    }
+  }, 90_000);
+
+  it("follows the managed Ingress's certificate link to the matching certificate drawer", async () => {
+    const section = "cert-manager-served";
+    await openRow("cert-manager-unmanaged", "served", section, exactCell("managed"));
+    expect((await facts(section)).get("Certificate")).toBe("managed-tls");
+
+    await clickWhenShown(
+      session,
+      frame,
+      `${DRAWER} [data-section="${section}"] button[title="Opens managed-tls in the certificates page"]`,
+      "managed-tls",
+    );
+    await drawerOpen(session, frame, "cert-manager-certificate");
+    try {
+      const shown = await facts("cert-manager-certificate");
+      expect(shown.get("Namespace")).toBe("demo");
+      expect(shown.get("Secret")).toBe("managed-tls");
+      expect(
+        await session.evaluate<string | null>(
+          "new URLSearchParams(location.search).get('name')",
+          frame,
+        ),
+      ).toBe("managed-tls");
+    } finally {
+      await closeDrawer("cert-manager-certificate");
+    }
+  }, 90_000);
+
+  it("links a manually managed Secret back to its exact Ingress in the host list", async () => {
+    const section = "cert-manager-secret";
+    await openRow("cert-manager-unmanaged", "secrets", section, exactCell("hand-made-tls"));
+    const shown = await facts(section);
+    expect(shown.get("Namespace")).toBe("demo");
+    expect(shown.get("Type")).toBe("kubernetes.io/tls");
+    expect(shown.get("Served by")).toBe("unmanaged");
+    expect(shown.get("cert-manager annotations")).toBe("None");
+
+    await clickWhenShown(
+      session,
+      frame,
+      `${DRAWER} [data-section="${section}"] button`,
+      "unmanaged",
+    );
+    await waitFor("the host Ingress list filtered to unmanaged", async () =>
+      (await session.evaluate<boolean>(
+        `location.pathname.endsWith("/ingresses") && new URLSearchParams(location.search).get("search") === "unmanaged" && !document.querySelector('${DRAWER} [data-section="${section}"]')`,
+        frame,
+      ))
+        ? true
+        : undefined,
+    );
+  }, 90_000);
 
   it("opens every drawer without logging an error", () => {
     const logged = errors.drain();

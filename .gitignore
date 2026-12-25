@@ -36,3 +36,7 @@ Thumbs.db
 # Scratch for scripts/security/verify-supply-chain.sh and scripts/deps-refresh.sh.
 .osv-probe/
 .deps-refresh/
+
+# Renderer modules materialized from build/renderer/modules.json.
+/packages/*/src/renderer/**/*.generated.ts
+/packages/*/src/renderer/**/*.generated.tsx

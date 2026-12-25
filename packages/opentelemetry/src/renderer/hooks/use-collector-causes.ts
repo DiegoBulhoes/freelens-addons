@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   afterRead,
   type CauseRead,
   causeKey,
   isDue,
+  pruneCauseReads,
   readSlots,
   retryIn,
   startRead,
@@ -13,6 +14,7 @@ import { readPreviousLog } from "../api/writes/actions";
 
 /** Read once per crash: a key names the pod and its restart count. */
 const cache = new Map<string, CauseRead>();
+const watched = new Map<string, string[]>();
 // Module-wide, so two mounted pages together stay under the cap.
 let inFlight = 0;
 
@@ -24,6 +26,7 @@ const notify = () => {
 
 /** Each crashing collector pod's cause, from its previous run's log. */
 export function useCollectorCauses(pods: PodLike[]): ReadonlyMap<string, string> {
+  const page = useId();
   const [tick, setTick] = useState(0);
   const keys = pods
     .map(causeKey)
@@ -37,19 +40,25 @@ export function useCollectorCauses(pods: PodLike[]): ReadonlyMap<string, string>
 
     return () => {
       listeners.delete(listener);
+      watched.delete(page);
+      pruneCauseReads(cache, watched.values());
     };
-  }, []);
+  }, [page]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: keys stands for the pods, which are fresh objects every render.
   useEffect(() => {
+    const podsByKey = new Map(pods.map((pod) => [causeKey(pod), pod]));
+
+    watched.set(page, [...podsByKey.keys()]);
+    pruneCauseReads(cache, watched.values());
+
     const now = Date.now();
-    const due = pods
-      .filter((pod) => isDue(cache.get(causeKey(pod)), now))
-      .sort((a, b) => causeKey(a).localeCompare(causeKey(b)))
+    const due = [...podsByKey]
+      .filter(([key]) => isDue(cache.get(key), now))
+      .sort(([a], [b]) => a.localeCompare(b))
       .slice(0, readSlots(inFlight));
 
-    for (const pod of due) {
-      const key = causeKey(pod);
+    for (const [key, pod] of due) {
       const started = startRead(cache.get(key));
 
       cache.set(key, started);
@@ -61,6 +70,7 @@ export function useCollectorCauses(pods: PodLike[]): ReadonlyMap<string, string>
         )
         .finally(() => {
           inFlight -= 1;
+          pruneCauseReads(cache, watched.values());
           notify();
         });
     }
@@ -73,7 +83,7 @@ export function useCollectorCauses(pods: PodLike[]): ReadonlyMap<string, string>
       wait === undefined ? undefined : setTimeout(() => setTick((current) => current + 1), wait);
 
     return () => clearTimeout(retry);
-  }, [keys, tick]);
+  }, [keys, page, tick]);
 
   const causes = new Map<string, string>();
 

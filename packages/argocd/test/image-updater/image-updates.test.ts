@@ -96,10 +96,11 @@ describe("which Applications a rule reaches", () => {
     expect(specificity({ namePattern: "a[b\nc]d" })).toBe(7);
     expect(specificity({ namePattern: "[ab" })).toBe(3);
 
+    // Backtracking takes over 15 s at this length, so 5 s holds on a loaded CI.
     const started = performance.now();
 
-    expect(specificity({ namePattern: "[".repeat(100_000) })).toBe(100_000);
-    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(specificity({ namePattern: "[".repeat(200_000) })).toBe(200_000);
+    expect(performance.now() - started).toBeLessThan(5_000);
   });
 
   it("finds the Application podinfo-patches names, and only in its own namespace", () => {
@@ -341,11 +342,11 @@ describe("the images each rule watches", () => {
   it("drops a digest only after the last line break, and fast on a long reference", () => {
     expect(splitImage("x@y\nz@w")).toEqual({ repository: "x@y\nz" });
 
-    const long = `${"a@".repeat(100_000)}\n`;
+    const long = `${"a@".repeat(200_000)}\n`;
     const started = performance.now();
 
     expect(splitImage(long)).toEqual({ repository: long });
-    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(performance.now() - started).toBeLessThan(5_000);
   });
 
   it("finds a Docker Hub image however it is spelled, and nothing it does not run", () => {

@@ -57,6 +57,7 @@ selector (`namespace-filter.tsx`), and one action.
 | An object and its children | `P-box` with `P-chips` |
 | Many objects by column | `P-table` |
 | Name/value pairs | `P-facts` |
+| A metric over time | `P-chart` in a `P-charts` grid, on the host's `BarChart`, always drawn as lines: one per series |
 | A value to copy, with its button | `P-copyable` inside a fact |
 | What the page must say first | `P-banner` |
 | A state | `P-status` (`status.tsx`) |

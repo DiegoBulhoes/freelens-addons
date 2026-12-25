@@ -76,10 +76,11 @@ describe("reading the operator's report-ttl", () => {
   });
 
   it("refuses a long run of digits with no unit in linear time", () => {
+    // Backtracking takes over 30 s at this length, so 5 s holds on a loaded CI.
     const started = performance.now();
 
-    expect(parseGoDuration(`${"1".repeat(50_000)}x`)).toBeUndefined();
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(parseGoDuration(`${"1".repeat(200_000)}x`)).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(5_000);
   });
 
   it("finds the interval on every report the cluster wrote", () => {

@@ -8,7 +8,57 @@ type Pod = Renderer.K8sApi.Pod;
 // Configurable in ArgoCD (`application.instanceLabelKey`), hence the pod-name fallback.
 export const INSTANCE_LABEL = "app.kubernetes.io/instance";
 
-const WORKLOAD_KINDS = new Set(["Deployment", "StatefulSet", "DaemonSet", "Job", "ReplicaSet"]);
+const LOG_WORKLOAD_GROUPS = {
+  Deployment: "apps",
+  StatefulSet: "apps",
+  DaemonSet: "apps",
+  Job: "batch",
+  ReplicaSet: "apps",
+} as const;
+
+function isLogWorkloadKind(kind: string): kind is keyof typeof LOG_WORKLOAD_GROUPS {
+  return Object.hasOwn(LOG_WORKLOAD_GROUPS, kind);
+}
+
+export interface LogWorkload {
+  kind: keyof typeof LOG_WORKLOAD_GROUPS;
+  namespace: string;
+  name: string;
+  label: string;
+}
+
+export function applicationLogWorkloads(
+  application: Application,
+  hostVersion: string,
+): LogWorkload[] {
+  // Freelens 2.0 exposes the same method, but its tab shows logs from just one pod at a time.
+  const match = /^(\d+)\.(\d+)\.\d+(?:[-+].+)?$/.exec(hostVersion);
+  if (!match) return [];
+
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  if (major < 2 || (major === 2 && minor < 1)) return [];
+
+  const workloads = new Map<string, LogWorkload>();
+
+  for (const resource of Application.getManagedResources(application)) {
+    const { kind, group, namespace, name } = resource;
+    if (
+      !kind ||
+      !isLogWorkloadKind(kind) ||
+      group !== LOG_WORKLOAD_GROUPS[kind] ||
+      !namespace ||
+      !name
+    ) {
+      continue;
+    }
+
+    const label = `${kind} ${namespace}/${name}`;
+    workloads.set(label, { kind, namespace, name, label });
+  }
+
+  return [...workloads.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
 
 const MAX_NAMESPACES_IN_SENTENCE = 3;
 
@@ -32,7 +82,7 @@ export function selectApplicationPods(pods: Pod[], application: Application): Po
 
   const name = application.getName();
   const workloadNames = Application.getManagedResources(application)
-    .filter((resource) => resource.kind && WORKLOAD_KINDS.has(resource.kind) && resource.name)
+    .filter((resource) => resource.kind && isLogWorkloadKind(resource.kind) && resource.name)
     .map((resource) => resource.name as string);
 
   return pods.filter((pod) => {

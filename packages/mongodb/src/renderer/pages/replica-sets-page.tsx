@@ -1,3 +1,4 @@
+import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { primaryLabel, primaryOf, readyCount } from "../api/clusters/members";
 import { keyOf, runningVersion, versionLabel, versionOrder } from "../api/clusters/replica-sets";
@@ -18,11 +19,15 @@ import { type Column, ListPage } from "../components/list-page";
 import { Status } from "../components/status";
 import { useInventory } from "../hooks/use-inventory";
 import {
-  type ReplicaSetsPageProps,
+  type ReplicaSetsPageProps as ListRouteProps,
   useNamedRow,
   useRequestedFilter,
 } from "../hooks/use-list-params";
 import { ReplicaSetDrawer } from "../replica-sets/replica-set-drawer";
+
+const {
+  Component: { Icon, MenuItem },
+} = Renderer;
 
 const rowKey = (row: ReplicaSetRow) => keyOf(row.rs);
 
@@ -96,7 +101,12 @@ const COLUMNS: Column<ReplicaSetRow>[] = [
   },
 ];
 
-export const ReplicaSetsPage = observer(({ params }: ReplicaSetsPageProps) => {
+interface ReplicaSetsPageProps extends ListRouteProps {
+  openMetrics: (namespace: string, name: string) => void;
+}
+
+export const ReplicaSetsPage = observer((props: ReplicaSetsPageProps) => {
+  const { params, openMetrics } = props;
   const { stores, rows, agentError } = useInventory();
   const [selectedKey, setSelectedKey] = useNamedRow(params);
   const [filter, setFilter] = useRequestedFilter(params);
@@ -120,6 +130,12 @@ export const ReplicaSetsPage = observer(({ params }: ReplicaSetsPageProps) => {
         row.health.label,
         runningVersion(row.rs) ?? "",
       ]}
+      menu={({ rs }) => (
+        <MenuItem onClick={() => openMetrics(rs.getNs() ?? "default", rs.getName())}>
+          <Icon material="bar_chart" />
+          <span className="title">View metrics</span>
+        </MenuItem>
+      )}
       onOpen={(row) => setSelectedKey(rowKey(row))}
       empty={
         rows.length === 0
@@ -169,6 +185,7 @@ export const ReplicaSetsPage = observer(({ params }: ReplicaSetsPageProps) => {
       }}
     >
       <ReplicaSetDrawer
+        openMetrics={openMetrics}
         row={selected}
         agentError={agentError}
         onClose={() => setSelectedKey(undefined)}

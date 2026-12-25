@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Session } from "../../../../build/e2e/cdp";
 import {
   clickSidebar,
+  clusterItems,
   countOf,
   drawerTitle,
   type ErrorLog,
@@ -10,7 +11,7 @@ import {
   typeInto,
   waitFor,
 } from "../../../../build/e2e/freelens";
-import { CHIPS, DRAWER, openSuite, pagesOn, ROWS } from "../support/mongodb";
+import { CHIPS, DRAWER, openSuite, PATH, pagesOn, ROWS } from "../support/mongodb";
 
 // Read-only: cards, chips, rows, search and links only navigate.
 
@@ -66,17 +67,30 @@ describe("the controls on the MongoDB pages", () => {
     it("shows under a state's chip only the clusters in that state", async () => {
       await openClusters();
 
-      for (const chip of ["Degraded", "Changing version"]) {
-        await pressChip(session, frame, CHIPS, chip);
+      await pressChip(session, frame, CHIPS, "Degraded");
+      const states = (await column("State")).map((each) => each.split(" · ")[0]);
+      expect(states.length).toBeGreaterThan(0);
+      expect(states.filter((state) => state !== "Degraded")).toEqual([]);
 
-        const states = (await column("State")).map((each) => each.split(" · ")[0]);
-
-        expect(states.length, `${chip} shows nothing`).toBeGreaterThan(0);
-        expect(
-          states.filter((each) => each !== chip),
-          chip,
-        ).toEqual([]);
-      }
+      // A version change can continue while every member is down. Health takes
+      // precedence in the State column; the version filter still includes it.
+      const sets = await clusterItems<{
+        metadata: { name: string; namespace: string; annotations?: Record<string, string> };
+        spec: { version: string };
+        status?: { version?: string };
+      }>(session, frame, PATH);
+      const changing = sets
+        .filter((set) => {
+          const previous =
+            set.status?.version ||
+            set.metadata.annotations?.["mongodb.com/v1.lastAppliedMongoDBVersion"];
+          return previous && previous !== set.spec.version;
+        })
+        .map((set) => `${set.metadata.name} · ${set.metadata.namespace}`)
+        .sort();
+      expect(changing).toContain("upgrade-rs · mongodb");
+      await pressChip(session, frame, CHIPS, "Changing version");
+      expect((await column("Cluster")).sort()).toEqual(changing);
 
       await pressChip(session, frame, CHIPS, "All");
     }, 90_000);

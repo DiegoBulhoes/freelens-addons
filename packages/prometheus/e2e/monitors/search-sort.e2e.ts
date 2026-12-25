@@ -96,6 +96,28 @@ describe("the controls on the Prometheus pages", () => {
     }, 60_000);
   });
 
+  it.each(["Namespace", "Kind"])(
+    "sorts monitors by %s in both directions",
+    async (header) => {
+      await openList(session, frame, LISTS.monitors);
+      await untilLive(session, frame, MONITORS);
+
+      const values = () => column(session, frame, MONITORS, header);
+      const press = () => pressSort(session, frame, `${MONITORS} th .Prometheus-sort`, header);
+      const own = await values();
+      const ascending = [...own].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      expect(new Set(own).size).toBeGreaterThan(1);
+      await press();
+      expect(await values()).toEqual(ascending);
+      await press();
+      expect(await values()).toEqual([...ascending].reverse());
+      await press();
+      expect(await values()).toEqual(own);
+    },
+    60_000,
+  );
+
   it("drives all of that without logging an error", () => {
     const logged = errors.drain();
 

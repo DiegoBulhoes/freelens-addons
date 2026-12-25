@@ -16,29 +16,13 @@ import { paramText } from "../hooks/route-params";
 import { useInventory } from "../hooks/use-inventory";
 import { InstanceDrawer } from "../instances/instance-drawer";
 import { type ListParams, useListRoute } from "./list-params";
+import { resourceColumns } from "./resource-columns";
 
 const FILTERS = ["attention"] as const;
 const LABELS: Record<InstanceFilter, string> = { attention: "Needs attention" };
 
 const COLUMNS: Column<InstanceRow>[] = [
-  {
-    title: "Name",
-    className: "Prometheus-table__shrink",
-    cell: (row) => row.name,
-    sortValue: (row) => row.name,
-  },
-  {
-    title: "Namespace",
-    className: "Prometheus-table__shrink",
-    cell: (row) => row.namespace,
-    sortValue: (row) => row.namespace,
-  },
-  {
-    title: "Kind",
-    className: "Prometheus-table__shrink",
-    cell: (row) => row.kind,
-    sortValue: (row) => row.kind,
-  },
+  ...resourceColumns,
   {
     title: "Ready",
     className: "Prometheus-table__number",

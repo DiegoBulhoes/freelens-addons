@@ -20,6 +20,21 @@ export const ready = (each: KubeObject | undefined) =>
   each?.status?.conditions?.some(
     (condition: KubeObject) => condition.type === "Ready" && condition.status === "True",
   ) === true;
+/** A healthy failover seed needs voting sentinels before the UI can offer confirmation. */
+export async function requireCacheSentinels(session: Session, frame: number): Promise<void> {
+  const pods = await clusterItems<KubeObject>(
+    session,
+    frame,
+    `${PODS}?labelSelector=app%3Dcache-sentinel-sentinel`,
+  );
+  const available = pods.filter(ready).length;
+  if (available < 2) {
+    throw new Error(
+      `cache-sentinel has ${available} ready pods; the failover fixture needs quorum. Run make cluster PACKAGE=redis.`,
+    );
+  }
+}
+
 export const role = (each: KubeObject | undefined) => each?.metadata?.labels?.["redis-role"];
 export const uid = (each: KubeObject | undefined): string | undefined => each?.metadata?.uid;
 export const readySince = (each: KubeObject | undefined): number =>

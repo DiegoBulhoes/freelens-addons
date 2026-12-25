@@ -3,7 +3,9 @@ import {
   applicationState,
   describeAutoSyncState,
   describeRoles,
+  describeSource,
   describeWindows,
+  formatTime,
   kindRules,
   knownCount,
   managerOf,
@@ -23,6 +25,22 @@ import {
 } from "../support/fixtures";
 
 describe("the Application drawer", () => {
+  it("describes a chart, a repository subdirectory and a repository root", () => {
+    expect(describeSource({ chart: "grafana", path: "ignored", targetRevision: "8.1" })).toBe(
+      "chart grafana @ 8.1",
+    );
+    expect(describeSource({ path: "apps/database" })).toBe("apps/database");
+    expect(describeSource({ path: ".", targetRevision: "main" })).toBe("repository root @ main");
+    expect(describeSource({})).toBe("repository root");
+  });
+
+  it("formats reported instants and preserves a timestamp it cannot interpret", () => {
+    const timestamp = "2026-01-12T15:30:00Z";
+    expect(formatTime(timestamp)).toBe(new Date(timestamp).toLocaleString());
+    expect(formatTime("pending")).toBe("pending");
+    expect(formatTime(undefined)).toBe("—");
+  });
+
   it("opens on the same finding the overview reports for it", () => {
     expect(applicationState(application("image-updates"), fixtureNow())).toMatchObject({
       tone: "critical",

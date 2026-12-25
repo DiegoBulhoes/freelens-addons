@@ -21,10 +21,18 @@ import {
   whileRestartingAll,
 } from "./operations";
 
-async function okJson<T>(response: Response): Promise<T> {
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
+function readJson<T>(url: string, headers?: HeadersInit): Promise<T> {
+  return withTimeout(async (signal) => {
+    const response = await fetch(url, { headers, signal });
 
-  return (await response.json()) as T;
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
+
+    return (await response.json()) as T;
+  }).catch((error: unknown) => {
+    throw new Error(`${url}: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    });
+  });
 }
 
 export const API_PROXY = "/api-kube";
@@ -85,29 +93,22 @@ export function listSecretNames(
   namespaces: string[],
 ): Promise<PromiseSettledResult<PartialObjectMetadataList>[]> {
   return Promise.allSettled(
-    namespaces.map(async (namespace) => {
-      const response = await withTimeout((signal) =>
-        fetch(`${API_PROXY}/api/v1/namespaces/${namespace}/secrets`, {
-          headers: { Accept: METADATA_ONLY },
-          signal,
-        }),
-      );
-
-      return okJson<PartialObjectMetadataList>(response);
-    }),
+    namespaces.map((namespace) =>
+      readJson<PartialObjectMetadataList>(`${API_PROXY}/api/v1/namespaces/${namespace}/secrets`, {
+        Accept: METADATA_ONLY,
+      }),
+    ),
   );
 }
 
 /** Read while a drawer shows them: the host's event store holds at most 1000, cluster-wide. */
 export async function listWarningEvents(namespace: string): Promise<EventLike[]> {
   const selector = encodeURIComponent("type!=Normal");
-  const response = await withTimeout((signal) =>
-    fetch(`${API_PROXY}/api/v1/namespaces/${namespace}/events?fieldSelector=${selector}`, {
-      signal,
-    }),
+  const { items } = await readJson<{ items?: EventLike[] }>(
+    `${API_PROXY}/api/v1/namespaces/${namespace}/events?fieldSelector=${selector}`,
   );
 
-  return (await okJson<{ items?: EventLike[] }>(response)).items ?? [];
+  return items ?? [];
 }
 
 export async function patchReplicaSet(rs: ReplicaSetLike, patch: object): Promise<void> {

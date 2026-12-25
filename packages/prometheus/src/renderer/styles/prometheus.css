@@ -17,19 +17,8 @@
   gap: var(--prometheus-gap-md);
 }
 
-/* A grid item shrinks below its canvas's width only with this. */
-.Prometheus-chart {
-  min-width: 0;
-}
-
-/* The canvas box sets the chart's height; the legend flows below, as on the host's resource charts. */
 .Prometheus-chart__canvas {
   position: relative;
-}
-
-.Prometheus-chart__canvas .chart-container {
-  position: relative;
-  height: 200px;
 }
 
 /* The canvas's height, so a chart with no line keeps its place. */
@@ -38,10 +27,6 @@
   align-items: center;
   justify-content: center;
   height: 200px;
-}
-
-.Prometheus-chart__canvas .legend {
-  justify-content: center;
 }
 
 /* Selects and the range label differ in height; centre them on one line. */

@@ -181,6 +181,16 @@ describe("the operator's language switches", () => {
       `${operator}@${workloadNamed(operator).metadata.resourceVersion}`,
     );
     expect(operatorVersions([upgraded])).toBe(`${operator}@1`);
+    const second = variant(upgraded, (data) => {
+      data.metadata.name = "another-controller";
+    });
+    const versions = `${second.getNs()}/another-controller@1,${operator}@1`;
+
+    expect(operatorVersions([upgraded, second])).toBe(versions);
+    expect(operatorVersions([second, upgraded])).toBe(versions);
+    rememberOperator(versions, exported());
+    expect(rememberedOperator(operatorVersions([upgraded, second]))).toEqual(exported());
+    expect(rememberedOperator(operatorVersions([second]))).toBeUndefined();
     expect(operatorVersions(workloads().filter((each) => keyOf(each) !== operator))).toBe("");
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applicationLogWorkloads,
   controllerNamespaceOf,
   describeMissingPods,
   findArgoCDUrlIn,
@@ -53,6 +54,60 @@ function ingress(namespace: string, host: string, backend: Record<string, unknow
     spec: { rules: [{ host, http: { paths: [{ path: "/", backend }] } }] },
   } as never);
 }
+
+describe("selecting Application workloads for combined logs", () => {
+  it("lists both deployments from the Application's managed resources", () => {
+    expect(applicationLogWorkloads(application("podinfo"), "2.1.0")).toEqual([
+      {
+        kind: "Deployment",
+        namespace: "podinfo",
+        name: "guestbook-ui",
+        label: "Deployment podinfo/guestbook-ui",
+      },
+      {
+        kind: "Deployment",
+        namespace: "podinfo",
+        name: "podinfo",
+        label: "Deployment podinfo/podinfo",
+      },
+    ]);
+  });
+
+  it("keeps pod logs on Freelens 2.0 even when the Application manages deployments", () => {
+    expect(applicationLogWorkloads(application("podinfo"), "2.0.0")).toEqual([]);
+    expect(applicationLogWorkloads(application("podinfo"), "unknown")).toEqual([]);
+    expect(applicationLogWorkloads(application("podinfo"), "1.9.0")).toEqual([]);
+  });
+
+  it("keeps pod logs when managed resources contain no compatible workload", () => {
+    expect(applicationLogWorkloads(application("apps"), "2.1.0")).toEqual([]);
+  });
+
+  it("keeps namespaces distinct, removes duplicates and excludes other API groups or incomplete refs", () => {
+    const deployment = { group: "apps", kind: "Deployment", namespace: "demo", name: "web" };
+    const target = variantOf("guestbook", (data) => {
+      statusOf(data).resources = [
+        deployment,
+        deployment,
+        { ...deployment, namespace: "other" },
+        { ...deployment, kind: "StatefulSet" },
+        { ...deployment, group: "example.org", name: "custom" },
+        { ...deployment, namespace: undefined },
+        { ...deployment, name: undefined },
+        { ...deployment, kind: undefined },
+        { group: "batch", kind: "Job", namespace: "demo", name: "batch" },
+        { group: "batch", kind: "CronJob", namespace: "demo", name: "cron" },
+      ];
+    });
+
+    expect(applicationLogWorkloads(target, "2.1.0-nightly").map(({ label }) => label)).toEqual([
+      "Deployment demo/web",
+      "Deployment other/web",
+      "Job demo/batch",
+      "StatefulSet demo/web",
+    ]);
+  });
+});
 
 describe("picking an Application's pods", () => {
   it("takes the pods ArgoCD labelled as belonging to it", () => {

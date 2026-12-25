@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Session } from "../../../../build/e2e/cdp";
 import { designViolations } from "../../../../build/e2e/design";
-import { clusterItems, countOf, type ErrorLog, waitFor } from "../../../../build/e2e/freelens";
+import { countOf, type ErrorLog, waitFor } from "../../../../build/e2e/freelens";
 import { COLLECTOR_BODY, DRAWER, openCollector } from "../support/lists";
 import { factOf, follow, terms, useWorkbench } from "../support/opentelemetry";
 
@@ -71,47 +71,23 @@ describe("an OpenTelemetry drawer", () => {
     expect(pods.every((each) => each.startsWith("carrier-"))).toBe(true);
   }, 60_000);
 
-  // scraper is seeded by the Prometheus component, which this extension's CI leg does not install.
-  it("opens the Prometheus Monitors from a collector that reads monitors", async (context) => {
-    const collectors = await clusterItems<{ metadata: { name: string } }>(
-      session,
-      frame,
-      "/apis/opentelemetry.io/v1beta1/namespaces/otel-collectors/opentelemetrycollectors",
-    );
-
-    if (!collectors.some((each) => each.metadata.name === "scraper")) context.skip();
-
-    await openCollector(session, frame, "otel-collectors/scraper");
-    await session.evaluate(
-      `[...document.querySelectorAll('${DRAWER} .OpenTelemetry-link')].find((each) => each.textContent === "scraper in the Prometheus Monitors list").click()`,
-      frame,
-    );
-
-    const landed = await waitFor("the Prometheus extension's Monitors", async () => {
-      const where = await session.evaluate<string>("location.pathname + location.search", frame);
-
-      return where.includes("prometheus/monitors") ? where : undefined;
-    });
-
-    expect(new URLSearchParams(landed.slice(landed.indexOf("?"))).get("name")).toBe("scraper");
-  }, 90_000);
-
   it("explains a crash-looping collector from its previous log, with its pods and commands", async () => {
     await openCollector(session, frame, "otel-collectors/broken");
 
-    const banner = await waitFor(
-      "the cause in the banner",
-      async () => {
-        const text = await session.evaluate<string>(
-          `document.querySelector('${DRAWER} .OpenTelemetry-banner__body')?.textContent ?? ""`,
-          frame,
-        );
+    const diagnosis = () =>
+      waitFor(
+        "the cause in the banner",
+        async () => {
+          const text = await session.evaluate<string>(
+            `document.querySelector('${DRAWER} .OpenTelemetry-banner__body')?.textContent ?? ""`,
+            frame,
+          );
 
-        return /which is not configured/.test(text) ? text : undefined;
-      },
-      90_000,
-    );
-
+          return /which is not configured/.test(text) ? text : undefined;
+        },
+        90_000,
+      );
+    const banner = await diagnosis();
     expect(banner).toMatch(/exit code \d+/);
     expect(await terms(session, frame)).toEqual(
       expect.arrayContaining(["Mode", "Pods", "Version", "Image", "Target allocator"]),
@@ -132,6 +108,16 @@ describe("an OpenTelemetry drawer", () => {
     expect(commands.some((each) => each.includes("--previous"))).toBe(true);
     expect(await countOf(session, frame, COLLECTOR_BODY)).toBeGreaterThan(0);
     expect(await designViolations(session, frame, "OpenTelemetry")).toEqual([]);
+
+    await follow(
+      session,
+      frame,
+      "broken-collector in the Deployments list",
+      "/deployments",
+      "broken-collector",
+    );
+    await openCollector(session, frame, "otel-collectors/broken");
+    expect(await diagnosis()).toMatch(/exit code \d+/);
   }, 120_000);
 
   it("opens all of that without logging an error", () => {

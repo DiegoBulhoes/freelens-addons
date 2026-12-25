@@ -1,10 +1,15 @@
 import { Renderer } from "@freelensapp/extensions";
+import { useState } from "react";
 import { Application } from "../api/applications/application";
 import { AppProject } from "../api/projects/app-project";
 import { frozenProjectOf } from "../api/projects/freeze";
 import { DIALOG_READ_TIMEOUT_MS, withTimeout } from "../api/shared/read-timeout";
-import { describeMissingPods } from "../api/shared/workload-selection";
-import { getApplicationPods, openPodLogs } from "../api/shared/workloads";
+import {
+  applicationLogWorkloads,
+  describeMissingPods,
+  type LogWorkload,
+} from "../api/shared/workload-selection";
+import { getApplicationPods, openPodLogs, openWorkloadLogs } from "../api/shared/workloads";
 import {
   listApplications,
   refreshApplication,
@@ -26,7 +31,7 @@ import { confirmWrite, notifyDone } from "../components/confirm";
 import { describeSyncChoice, SyncChoices } from "../components/sync-choices";
 
 const {
-  Component: { Notifications },
+  Component: { Notifications, Select },
 } = Renderer;
 
 export function confirmAndRefresh(application: Application, mode: RefreshMode): void {
@@ -115,7 +120,7 @@ export async function confirmAndSync(application: Application): Promise<void> {
   });
 }
 
-export async function openLogsAndReport(application: Application): Promise<void> {
+async function openApplicationPodLogs(application: Application): Promise<void> {
   const name = application.getName();
   const { pods, listing } = await getApplicationPods(application);
   const firstPod = pods[0];
@@ -133,6 +138,77 @@ export async function openLogsAndReport(application: Application): Promise<void>
   if (pods.length > 1) {
     Notifications.ok(`Opened logs for ${firstPod.getName()}. ${name} has ${pods.length} pods.`);
   }
+}
+
+function WorkloadPicker({
+  workloads,
+  initial,
+  onChange,
+}: {
+  workloads: LogWorkload[];
+  initial: LogWorkload;
+  onChange: (target: LogWorkload) => void;
+}) {
+  const [value, setValue] = useState(initial.label);
+
+  return (
+    <div className="ArgoCD-form__field">
+      <span>Workload</span>
+      <Select<string, { label: string; value: string }, false>
+        aria-label="Workload"
+        options={workloads.map(({ label }) => ({ label, value: label }))}
+        value={value}
+        themeName="lens"
+        menuPlacement="auto"
+        onChange={(option) => {
+          const target = workloads.find(({ label }) => label === option?.value);
+          if (!target) return;
+          setValue(target.label);
+          onChange(target);
+        }}
+      />
+    </div>
+  );
+}
+
+export async function openLogsAndReport(application: Application): Promise<void> {
+  const workloads = applicationLogWorkloads(application, Renderer.Util.getAppVersion());
+  const [first] = workloads;
+
+  if (!first) {
+    await openApplicationPodLogs(application);
+    return;
+  }
+
+  const open = async (target: LogWorkload) => {
+    try {
+      await openWorkloadLogs(target);
+    } catch (error) {
+      Notifications.checkedError(error, `Could not open logs for ${target.label}`);
+    }
+  };
+
+  if (workloads.length === 1) {
+    await open(first);
+    return;
+  }
+
+  let selected = first;
+  confirmWrite({
+    question: `Open logs for a workload in ${application.getName()}?`,
+    form: (
+      <WorkloadPicker
+        workloads={workloads}
+        initial={first}
+        onChange={(target) => {
+          selected = target;
+        }}
+      />
+    ),
+    label: "Open logs",
+    destructive: false,
+    ok: () => open(selected),
+  });
 }
 
 // Who manages it is read when asked: the menu's page may not hold every Application.

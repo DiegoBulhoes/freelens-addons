@@ -22,6 +22,7 @@ import { paramText } from "../hooks/route-params";
 import { useInventory } from "../hooks/use-inventory";
 import { MonitorDrawer } from "../monitors/monitor-drawer";
 import { type ListParams, useListRoute } from "./list-params";
+import { resourceColumns } from "./resource-columns";
 
 const LABELS: Record<MonitorFilter, string> = {
   attention: "Needs attention",
@@ -34,24 +35,7 @@ const LABELS: Record<MonitorFilter, string> = {
 };
 
 const COLUMNS: Column<MonitorRow>[] = [
-  {
-    title: "Name",
-    className: "Prometheus-table__shrink",
-    cell: (row) => row.name,
-    sortValue: (row) => row.name,
-  },
-  {
-    title: "Namespace",
-    className: "Prometheus-table__shrink",
-    cell: (row) => row.namespace,
-    sortValue: (row) => row.namespace,
-  },
-  {
-    title: "Kind",
-    className: "Prometheus-table__shrink",
-    cell: (row) => row.kind,
-    sortValue: (row) => row.kind,
-  },
+  ...resourceColumns,
   {
     title: "Selected by",
     className: "Prometheus-table__shrink",

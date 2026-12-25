@@ -183,7 +183,7 @@ export function kindNote(
   );
 }
 
-export type StorePage = "overview" | Page;
+export type StorePage = "overview" | Exclude<Page, "metrics">;
 
 const OPTIONAL: ReadonlySet<Kind> = new Set(["objectStores", "publications", "subscriptions"]);
 
@@ -202,6 +202,7 @@ const PAGES: Record<StorePage, { kinds: Kind[]; what: string }> = {
     ],
     what: "every CloudNativePG list",
   },
+  performance: { kinds: ["clusters", "pods"], what: "the clusters or their instances" },
   clusters: {
     kinds: ["clusters", "backups", "schedules", "objectStores"],
     what: "the clusters or their backups",

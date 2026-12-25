@@ -73,7 +73,7 @@ describe("its security", () => {
   it("states authentication and metrics", () => {
     expect(securityOf(named(replicaSets(), "catalog-rs"))).toEqual([
       { label: "Authentication", value: "SCRAM" },
-      { label: "Metrics", value: "Off" },
+      { label: "Prometheus metrics", value: "Off" },
     ]);
   });
 

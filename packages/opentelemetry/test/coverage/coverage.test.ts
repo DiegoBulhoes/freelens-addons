@@ -111,6 +111,23 @@ describe("the Coverage rows", () => {
     expect(rowOf("otel-orphan/cross-ns").instrumentation?.getNs()).toBe("otel-apps");
   });
 
+  it("lists the actual injected containers once, in order, after a partial rollout", () => {
+    const checkout = podOf("otel-apps", "checkout");
+    const rolling = variant(checkout, (data) => {
+      const app = data.spec?.containers?.find((each) => each.name === "app");
+
+      if (!app || !data.spec) throw new Error("checkout has no app container");
+
+      data.metadata.name = `${checkout.getName()}-rolling`;
+      data.spec.containers = [{ ...app, name: "worker" }, app];
+    });
+
+    const row = rowOf("otel-apps/checkout", { ...coverageInventory(), pods: [rolling, checkout] });
+
+    expect(row.verdict.reason).toBe("2 of 2 pods carry the agent.");
+    expect(row.containers).toEqual({ names: ["app", "worker"], predicted: false });
+  });
+
   it("explains each row a restart cannot fix", () => {
     expect(rowOf("otel-apps/typo").verdict.reason).toBe("otel-apps/absent does not exist.");
     expect(rowOf("otel-orphan/orphan").verdict.reason).toBe("No Instrumentation in otel-orphan.");

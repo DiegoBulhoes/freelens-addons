@@ -355,7 +355,7 @@ describe("a TLS Secret's drawer", () => {
   it("calls an unserved one informational, since another controller may keep it", () => {
     const verdict = secretVerdict(secretNamed("k3s-serving"), certificates(), ingresses());
 
-    expect(verdict).toMatchObject({ tone: "info", label: "Not served" });
+    expect(verdict).toMatchObject({ tone: "info", label: "No Ingress reference" });
     expect(verdict.reason).toMatch(/another controller/);
   });
 
@@ -372,7 +372,7 @@ describe("a TLS Secret's drawer", () => {
   it("names the Certificate retired-tls was written for, which was deleted", () => {
     expect(secretVerdict(secretNamed("retired-tls"), certificates(), ingresses())).toEqual({
       tone: "info",
-      label: "Not served",
+      label: "No Ingress reference",
       reason:
         "cert-manager wrote it for Certificate retired-tls, which no longer exists in demo. No Ingress here serves it; another controller, such as the API server or a webhook, may keep it.",
     });

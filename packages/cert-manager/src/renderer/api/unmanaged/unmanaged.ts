@@ -336,7 +336,7 @@ export function secretVerdict(
 
   return {
     tone: "info",
-    label: "Not served",
+    label: "No Ingress reference",
     reason: `${why} No Ingress here serves it; another controller, such as the API server or a webhook, may keep it.`,
   };
 }

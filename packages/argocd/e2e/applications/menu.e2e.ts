@@ -4,10 +4,12 @@ import { dialogColourViolations } from "../../../../build/e2e/design";
 import {
   clickMenuItem,
   clickSidebar,
+  clickWhenShown,
   clusterItems,
   countOf,
   dialogText,
   type ErrorLog,
+  notificationSaying,
   openMenu,
   openWorkbench,
   waitFor,
@@ -91,6 +93,100 @@ describe("the controls on the ArgoCD pages", () => {
         frame,
       );
     }, 60_000);
+
+    const hostVersion = () =>
+      session.evaluate<string>("FreelensExtensionApi.Renderer.Util.getAppVersion()", frame);
+
+    const openLogs = async (application: string) => {
+      await openRowMenu(application);
+      await clickMenuItem(session, frame, "Logs");
+    };
+
+    async function expectPodLogRequests(
+      namespace: string,
+      prefix: string,
+      count: number,
+      open: () => Promise<void>,
+    ) {
+      const requests = new Set<string>();
+      const stop = session.on<{ request: { url: string; method: string } }>(
+        "Network.requestWillBeSent",
+        ({ request }) => {
+          const path = new URL(request.url).pathname;
+          const pod = /\/api-kube\/.*\/namespaces\/([^/]+)\/pods\/([^/]+)\/log$/.exec(path);
+          if (request.method === "GET" && pod?.[1] === namespace && pod[2]) {
+            requests.add(pod[2]);
+          }
+        },
+      );
+
+      try {
+        await session.send("Network.enable");
+        await open();
+        await waitFor(
+          `${count} pod log requests for ${namespace}/${prefix}`,
+          async () => {
+            expect([...requests].filter((pod) => !pod.startsWith(prefix))).toEqual([]);
+            return requests.size === count;
+          },
+          30_000,
+        );
+      } finally {
+        stop();
+        await session.send("Network.disable");
+        await session.evaluate(
+          `(() => {
+            const tab = [...document.querySelectorAll('.Dock [class*="DockTab"]')]
+              .filter((each) => each.querySelector('[class*="title"]')?.textContent.includes(${JSON.stringify(prefix)}))
+              .at(-1);
+            const close = tab?.querySelector('[class*="close"]');
+            const target = close?.querySelector('i') ?? close;
+            for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+              target?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+            }
+          })()`,
+          frame,
+        );
+      }
+    }
+
+    it("opens both replicas on Freelens 2.1 and one pod on Freelens 2.0", async () => {
+      const version = await hostVersion();
+      console.log(`ArgoCD log tabs on Freelens ${version}`);
+      await expectPodLogRequests("demo", "helm-guestbook", version.startsWith("2.0.") ? 1 : 2, () =>
+        openLogs("helm-guestbook"),
+      );
+    });
+
+    it("opens the selected workload when the Application manages several", async (context) => {
+      if ((await hostVersion()).startsWith("2.0.")) context.skip();
+      await expectPodLogRequests("podinfo", "podinfo-", 1, async () => {
+        await openLogs("podinfo");
+        expect(await dialogText(session, frame)).toContain("Deployment podinfo/guestbook-ui");
+        await session.evaluate(
+          `document.querySelector('.ConfirmDialog [role="combobox"]')?.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+          )`,
+          frame,
+        );
+        await clickWhenShown(session, frame, '[role="option"]', "Deployment podinfo/podinfo");
+        await clickWhenShown(session, frame, ".ConfirmDialog button", "Open logs");
+      });
+    });
+
+    it("opens repo-server logs from the overview in the controller namespace", async () => {
+      await clickSidebar(session, frame, "argocd-dashboard", "argocd");
+      await expectPodLogRequests("argocd", "argocd-repo-server", 1, async () => {
+        await clickWhenShown(session, frame, ".ArgoCD-page__headline i.Icon", "subject");
+        await clickMenuItem(session, frame, "repo-server");
+      });
+    });
+
+    it("reports the pod fallback when the Application has no compatible workload", async () => {
+      await openLogs("apps");
+      await notificationSaying(session, frame, "apps has no running pods to read logs from.");
+      expect(await countOf(session, frame, ".ConfirmDialog")).toBe(0);
+    });
 
     it("asks before a refresh from the menu, without a typed word", async () => {
       await openRowMenu("guestbook");

@@ -74,6 +74,7 @@ export interface ClusterStatus {
   image?: string;
   conditions?: Condition[];
   certificates?: CertificateNames & { expirations?: Record<string, string> };
+  healthyPVC?: string[];
   danglingPVC?: string[];
   unusablePVC?: string[];
   initializingPVC?: string[];

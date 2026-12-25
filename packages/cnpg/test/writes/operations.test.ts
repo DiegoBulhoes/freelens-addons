@@ -18,9 +18,11 @@ import {
   psqlRefusal,
   reloadPatch,
   restartPatch,
+  restartReplicaBatch,
   restartReplicasRefusal,
   suspendPatch,
   unlessNotFound,
+  untilReplaced,
 } from "../../src/renderer/api/writes/operations";
 import { clusterNamed, fixtureNow, pods, variantOf } from "../support/fixtures";
 
@@ -359,5 +361,135 @@ describe("checking an instance is still a replica, just before writing", () => {
     });
 
     expect(notAReplica(promoting, "orders-db-3")).toBe("orders-db-3 is being promoted.");
+  });
+});
+
+describe("restarting replicas one at a time", () => {
+  it.each([
+    ["recovery", "In recovery", { phase: "In recovery" }],
+    ["unknown primary", "no known primary", { currentPrimary: undefined }],
+    ["new primary", "is the primary now", { currentPrimary: "orders-db-3" }],
+    ["pending promotion", "is being promoted", { targetPrimary: "orders-db-3" }],
+    [
+      "removed replica",
+      "is no longer a replica",
+      { instanceNames: ["orders-db-1", "orders-db-2"] },
+    ],
+  ])("stops before the second replica during %s", async (_scenario, reason, status) => {
+    const cluster = clusterNamed("orders-db");
+    const changed = variantOf(cluster, (raw) => Object.assign(raw.status, status));
+    const deleted: string[] = [];
+    const restarted: string[] = [];
+
+    const batch = restartReplicaBatch(
+      ["orders-db-1", "orders-db-3"],
+      async () => (deleted.length === 0 ? cluster : changed),
+      async (replica) => {
+        deleted.push(replica);
+      },
+      (replica) => restarted.push(replica),
+    );
+
+    await expect(batch).rejects.toThrow(new RegExp(`Stopped before orders-db-3: .*${reason}`));
+    expect(deleted).toEqual(["orders-db-1"]);
+    expect(restarted).toEqual(deleted);
+  });
+
+  it("reports a forbidden pod read and leaves the second replica alone", async () => {
+    const cluster = clusterNamed("orders-db");
+    const deleted: string[] = [];
+    const restarted: string[] = [];
+    let reads = 0;
+
+    const batch = restartReplicaBatch(
+      ["orders-db-1", "orders-db-3"],
+      async () => cluster,
+      async (replica) => {
+        deleted.push(replica);
+        await untilReplaced(
+          replica,
+          "deleted",
+          now,
+          async () => {
+            reads += 1;
+            // A 403 on GET is thrown as the raw Kubernetes Status by Freelens.
+            throw {
+              apiVersion: "v1",
+              kind: "Status",
+              status: "Failure",
+              code: 403,
+              reason: "Forbidden",
+              message: 'pods "orders-db-1" is Forbidden',
+            };
+          },
+          () => now + reads * 60_000,
+        );
+      },
+      (replica) => restarted.push(replica),
+    );
+
+    await expect(batch).rejects.toThrow(
+      /Could not observe the replacement of orders-db-1: .*Forbidden/,
+    );
+    expect(reads).toBe(1);
+    expect(deleted).toEqual(["orders-db-1"]);
+    expect(restarted).toEqual([]);
+  });
+
+  it("continues the batch after a temporary 404 and a Ready replacement", async () => {
+    const cluster = clusterNamed("orders-db");
+    const deleted: string[] = [];
+    const restarted: string[] = [];
+
+    await restartReplicaBatch(
+      ["orders-db-1", "orders-db-3"],
+      async () => cluster,
+      async (replica) => {
+        const before = pods().find((pod) => pod.getName() === replica);
+
+        if (!before) throw new Error(`No ${replica} pod in the fixtures`);
+
+        const replacement = variantOf(before, (raw) => {
+          raw.metadata.uid = "00000000-0000-0000-0000-000000000001";
+        });
+        let reads = 0;
+
+        deleted.push(replica);
+        await untilReplaced(
+          replica,
+          before.metadata.uid,
+          now,
+          async () => {
+            reads += 1;
+            if (reads === 1) throw statusError(404, "NotFound");
+
+            return reads === 2 ? before : replacement;
+          },
+          () => now + reads * 60_000,
+        );
+        expect(reads).toBe(3);
+      },
+      (replica) => restarted.push(replica),
+    );
+
+    expect(restarted).toEqual(["orders-db-1", "orders-db-3"]);
+    expect(deleted).toEqual(restarted);
+  });
+
+  it("still times out when a replacement never appears", async () => {
+    let time = now;
+
+    const waiting = untilReplaced(
+      "orders-db-1",
+      "deleted",
+      now,
+      async () => {
+        time += 60_000;
+        return null;
+      },
+      () => time,
+    );
+
+    await expect(waiting).rejects.toThrow("orders-db-1 was not Ready again within 10 minutes");
   });
 });

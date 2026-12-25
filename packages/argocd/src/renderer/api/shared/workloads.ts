@@ -4,6 +4,7 @@ import type { Application } from "../applications/application";
 import { withTimeout } from "./read-timeout";
 import {
   findArgoCDUrlIn,
+  type LogWorkload,
   namespacesOf,
   type PodListing,
   pickComponentPod,
@@ -12,10 +13,16 @@ import {
 
 const {
   Component: { logTabStore },
-  K8sApi: { podsStore, ingressApi },
+  K8sApi: {
+    daemonSetApi,
+    deploymentApi,
+    ingressApi,
+    jobApi,
+    podsStore,
+    replicaSetApi,
+    statefulSetApi,
+  },
 } = Renderer;
-
-// createWorkloadTab matches pods by direct owner only, so it finds none for a Deployment.
 
 export type Pod = (typeof podsStore.items)[number];
 
@@ -69,6 +76,23 @@ export async function getApplicationPods(application: Application): Promise<PodL
     pods: selectApplicationPods(podsStore.items, application),
     listing: { requestedNamespaces: namespaces, unreadableCount },
   };
+}
+
+export async function openWorkloadLogs(target: LogWorkload): Promise<void> {
+  const api = {
+    DaemonSet: daemonSetApi,
+    Deployment: deploymentApi,
+    Job: jobApi,
+    ReplicaSet: replicaSetApi,
+    StatefulSet: statefulSetApi,
+  }[target.kind];
+  const workload = await withTimeout<Awaited<ReturnType<typeof api.get>>>(() =>
+    api.get({ namespace: target.namespace, name: target.name }),
+  );
+
+  if (!workload || logTabStore.createWorkloadTab({ workload }) === undefined) {
+    throw new Error(`No workload logs are available for ${target.label}.`);
+  }
 }
 
 export type OpenLogsResult = "opened" | "no-pods";

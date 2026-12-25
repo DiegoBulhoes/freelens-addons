@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { queryPods } from "../../src/renderer/api/instances/query-pods";
 import type { PrometheusRead } from "../../src/renderer/api/monitors/scrape-pools";
+import { readAlerting, readPrometheus } from "../../src/renderer/api/shared/actions";
 import {
   askInTurn,
   JoinedReads,
@@ -9,7 +11,17 @@ import {
 } from "../../src/renderer/api/shared/live-reads";
 import { READ_TIMEOUT_MS, withTimeout } from "../../src/renderer/api/shared/read-timeout";
 import type { MetricData } from "../../src/renderer/api/shared/types";
-import { alertingReads, reads, targetsBody, usageItem } from "../support/fixtures";
+import {
+  alertingReads,
+  named,
+  pods,
+  prometheuses,
+  reads,
+  sourceNamed,
+  targetsBody,
+  usageItem,
+  variant,
+} from "../support/fixtures";
 
 const hung = () => new Promise<never>(() => {});
 
@@ -232,5 +244,36 @@ describe("whether the live reads have landed, for the e2e suites to wait on", ()
     expect(liveState({ ...settled, eventsRead: "monitoring" })).toBe("reading");
     expect(liveState({ ...settled, eventsRead: undefined })).toBe("reading");
     expect(liveState({ ...settled, eventsWanted: "", eventsRead: undefined })).toBe("read");
+  });
+});
+
+describe("Prometheus live reads with an incomplete source", () => {
+  const source = sourceNamed("Prometheus/monitoring/seed").key;
+
+  it("leaves live results unknown when one shard is ready and two could not be read", async () => {
+    const sharded = variant(named(prometheuses(), "monitoring/seed"), (data) => {
+      data.spec.shards = 3;
+    });
+    const inventory = queryPods(sharded, "Prometheus", [
+      named(pods(), "monitoring/prometheus-seed-0"),
+    ]);
+    const error = "No ready pod for shard 1; No ready pod for shard 2";
+
+    expect(inventory.pods.map((pod) => pod.shard)).toEqual(["0"]);
+    await expect(readPrometheus(source, inventory.pods, inventory.missing, true)).resolves.toEqual({
+      source,
+      error,
+    });
+    await expect(readAlerting(source, inventory.pods, inventory.missing)).resolves.toEqual({
+      source,
+      error,
+    });
+  });
+
+  it("keeps an empty pod inventory distinct from a successful empty read", async () => {
+    const error = "No Prometheus pod is running and ready";
+
+    await expect(readPrometheus(source, [], [], false)).resolves.toEqual({ source, error });
+    await expect(readAlerting(source, [], [])).resolves.toEqual({ source, error });
   });
 });

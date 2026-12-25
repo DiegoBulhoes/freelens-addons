@@ -89,6 +89,22 @@ export interface CauseRead {
   final: boolean;
 }
 
+/** Keep visible crashes and pending reads, including ones started by a page that left. */
+export function pruneCauseReads(
+  cache: Map<string, CauseRead>,
+  watched: Iterable<Iterable<string>>,
+): void {
+  const active = new Set<string>();
+
+  for (const keys of watched) {
+    for (const key of keys) active.add(key);
+  }
+
+  for (const [key, read] of cache) {
+    if ((read.final || read.missedAt !== undefined) && !active.has(key)) cache.delete(key);
+  }
+}
+
 /** How long a missed read waits before the next attempt: doubling from RETRY_MS. */
 export function backOffOf(read: CauseRead): number {
   return RETRY_MS * 2 ** Math.max(0, read.attempts - 1);

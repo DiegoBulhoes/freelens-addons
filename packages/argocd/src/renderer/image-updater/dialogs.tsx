@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Application } from "../api/applications/application";
 import type { ImageUpdater } from "../api/image-updater/image-updater";
 import type { UpdateRow } from "../api/image-updater/image-updates";
+import { reasonOf } from "../api/shared/errors";
 import {
   deleteRule,
   patchApplication,
@@ -129,10 +130,7 @@ export function confirmEditImage(updater: ImageUpdater, location: ImageLocation)
           run: () => patchRule(updater, revertEditPatch(location, edit)),
         });
       } catch (error) {
-        Notifications.checkedError(
-          error,
-          `Could not save ${alias}. If the rule changed since this page read it, nothing was written`,
-        );
+        Notifications.error(`Could not save ${alias}. ${reasonOf(error)}`);
       }
     },
   });

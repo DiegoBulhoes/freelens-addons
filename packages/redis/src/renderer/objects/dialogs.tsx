@@ -1,6 +1,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import { useState } from "react";
 import { kindOf, masterOf, type RedisNode, sizeOf } from "../api/objects/nodes";
+import { reasonOf } from "../api/shared/errors";
 import type { RedisLike } from "../api/shared/types";
 import { failover, patchObject, restartNode, runRestartAll } from "../api/writes/actions";
 import {
@@ -23,7 +24,10 @@ const {
 } = Renderer;
 
 function notifyFailure(error: unknown, what: string) {
-  Notifications.checkedError(error, `Could not ${what}`);
+  Notifications.checkedError(
+    error instanceof Error ? error : new Error(reasonOf(error), { cause: error }),
+    `Could not ${what}`,
+  );
 }
 
 function notifyRefusal(reason: string | undefined): boolean {
@@ -132,9 +136,10 @@ export function confirmScale(object: RedisLike): void {
       if (notifyRefusal(scaleRefusal(object, count))) return;
 
       try {
+        const previous = scalePatch(object);
         await patchObject(object, scalePatch(object, count));
         notifyDone(`${name} scaled to ${count}.`, {
-          run: () => patchObject(object, scalePatch(object, sizeOf(object))),
+          run: () => patchObject(object, previous),
         });
       } catch (error) {
         notifyFailure(error, `scale ${name}`);

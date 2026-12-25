@@ -57,6 +57,7 @@ export interface ClusterRow {
   cluster: ClusterLike;
   health: Verdict;
   backup: Verdict;
+  backupFacts: ReturnType<typeof backupFacts>;
   lastBackup?: string;
   recoverableFrom?: string;
 }
@@ -96,6 +97,7 @@ export function clusterRows(
         cluster,
         health: clusterHealth(cluster),
         backup: backupHealth(facts, cluster, now),
+        backupFacts: facts,
         lastBackup: facts.lastSuccess,
         recoverableFrom: facts.recoverableFrom,
       };

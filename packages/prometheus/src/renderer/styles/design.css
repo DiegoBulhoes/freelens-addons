@@ -595,6 +595,20 @@ button.Prometheus-chip:hover {
   line-height: 0;
 }
 
+/* Keep the host's native input keyboard-accessible behind its visual check icon. */
+.Prometheus-table__check .Checkbox input[type="checkbox"] {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.Prometheus-table__check .Checkbox input:focus-visible + .check-icon {
+  outline: 2px solid var(--colorInfo);
+  outline-offset: 2px;
+}
+
 .Prometheus-table__row--selected td {
   background: var(--tableBgcSelected, var(--prometheus-surface-hover));
 }
@@ -1026,4 +1040,34 @@ button.Prometheus-chip:hover {
 
 .Prometheus-text--ok {
   color: var(--prometheus-tone-ok);
+}
+
+/* The box sets the chart's height; the legend flows below, as on the host's resource charts. */
+.Prometheus-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--prometheus-gap-sm);
+}
+
+.Prometheus-chart {
+  align-content: start;
+  min-width: 0;
+}
+
+.Prometheus-chart .chart-container {
+  position: relative;
+  height: 200px;
+}
+
+.Prometheus-chart .legend {
+  justify-content: center;
+}
+
+.Prometheus-chart__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--prometheus-gap-sm) var(--prometheus-gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

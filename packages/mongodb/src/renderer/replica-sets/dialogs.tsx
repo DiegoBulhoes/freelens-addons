@@ -140,10 +140,11 @@ export function confirmScale(rs: ReplicaSetLike): void {
 
       if (notifyRefusal(refused)) return;
 
+      const previous = scalePatch(rs, rs.spec.members);
       try {
         await patchReplicaSet(rs, scalePatch(rs, count));
         notifyDone(`${name} scaled to ${plural(count, "member")}.`, {
-          run: () => patchReplicaSet(rs, scalePatch(rs, rs.spec.members)),
+          run: () => patchReplicaSet(rs, previous),
         });
       } catch (error) {
         notifyFailure(error, `scale ${name}`);

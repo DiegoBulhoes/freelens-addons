@@ -5,6 +5,7 @@ import { designViolations, dialogColourViolations } from "../../../../build/e2e/
 import {
   cancelDialog,
   clickMenuItem,
+  clickSidebar,
   clickWhenShown,
   countOf,
   dialogText,
@@ -16,7 +17,7 @@ import {
   typeInto,
   waitFor,
 } from "../../../../build/e2e/freelens";
-import { DRAWER, redisDrawer } from "../support/redis";
+import { DRAWER, redisDrawer, requireCacheSentinels } from "../support/redis";
 
 // Read-only: every dialog is opened and cancelled; the objects are compared before and after.
 
@@ -35,6 +36,96 @@ describe("a Redis drawer", () => {
   afterAll(() => session?.close());
 
   const { toolbarIcon, specs, openRow } = redisDrawer(() => ({ session, frame }));
+
+  it("opens a selected row with Tab and Enter and returns focus to its name", async () => {
+    await clickSidebar(session, frame, "redis-replications", "redis");
+    const checkbox =
+      '[data-section="redis-replications"] tbody input[aria-label="Select RedisReplication/redis/cache"]';
+    await waitFor("cache checkbox", async () =>
+      (await countOf(session, frame, checkbox)) === 1 ? true : undefined,
+    );
+    expect(
+      await session.evaluate<boolean>(
+        `(() => {
+          const input = document.querySelector(${JSON.stringify(checkbox)});
+          input.focus();
+          return document.activeElement === input;
+        })()`,
+        frame,
+      ),
+    ).toBe(true);
+    for (const type of ["keyDown", "keyUp"]) {
+      await session.send("Input.dispatchKeyEvent", {
+        type,
+        key: " ",
+        code: "Space",
+        windowsVirtualKeyCode: 32,
+      });
+    }
+    expect(
+      await session.evaluate<boolean>(
+        `document.querySelector(${JSON.stringify(checkbox)}).checked`,
+        frame,
+      ),
+    ).toBe(true);
+    await session.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key: "Tab",
+      code: "Tab",
+      windowsVirtualKeyCode: 9,
+    });
+    await session.send("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key: "Tab",
+      code: "Tab",
+      windowsVirtualKeyCode: 9,
+    });
+    expect(
+      await session.evaluate<string>("document.activeElement?.textContent?.trim() ?? ''", frame),
+    ).toMatch(/^cache ·/);
+    await session.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key: "Enter",
+      text: "\r",
+      code: "Enter",
+      windowsVirtualKeyCode: 13,
+    });
+    await session.send("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key: "Enter",
+      code: "Enter",
+      windowsVirtualKeyCode: 13,
+    });
+    await waitFor("cache drawer", async () =>
+      (await drawerTitle(session, frame, DRAWER)) === "Replication: cache" ? true : undefined,
+    );
+    await session.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key: "Escape",
+      code: "Escape",
+      windowsVirtualKeyCode: 27,
+    });
+    await session.send("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key: "Escape",
+      code: "Escape",
+      windowsVirtualKeyCode: 27,
+    });
+    await waitFor("drawer to close", async () =>
+      (await countOf(session, frame, `${DRAWER} [data-section="redis-nodes"]`)) === 0
+        ? true
+        : undefined,
+    );
+    expect(
+      await session.evaluate<string>("document.activeElement?.textContent?.trim() ?? ''", frame),
+    ).toMatch(/^cache ·/);
+    expect(
+      await session.evaluate<boolean>(
+        `document.activeElement.closest('tr').querySelector('input').checked`,
+        frame,
+      ),
+    ).toBe(true);
+  }, 60_000);
 
   it("opens a replication with its master, its sentinel and a copyable connection", async () => {
     await openRow("replications", "cache", "Replication");
@@ -143,6 +234,7 @@ describe("a Redis drawer", () => {
   }, 60_000);
 
   it("asks before failing over, scaling and restarting, in the theme's colours, and writes nothing when cancelled", async () => {
+    await requireCacheSentinels(session, frame);
     const before = await specs();
 
     await openRow("replications", "cache", "Replication");

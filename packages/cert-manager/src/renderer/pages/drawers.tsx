@@ -7,6 +7,7 @@ import { type IssuerEntry, issuerSettings } from "../api/issuers/issuers";
 import { issuerCommands } from "../api/shared/commands";
 import { keyOf } from "../api/shared/namespace-scope";
 import type { CertificateLike, IngressLike, SecretLike } from "../api/shared/types";
+import { type GatewayListing, gatewayReferencesFor } from "../api/unmanaged/gateway-references";
 import {
   annotationsOfInterest,
   ingressesServing,
@@ -212,15 +213,25 @@ export function ServedDrawer({
   );
 }
 
+const gatewayListingNotes = {
+  loading: "Listing Gateways…",
+  unavailable: "Gateway API is unavailable.",
+  forbidden: "Permission denied when listing Gateways across namespaces.",
+  failed: "Gateways could not be listed.",
+  ready: "No Gateway listener references this Secret.",
+};
+
 export function SecretDrawer({
   secret,
   certificates,
   ingresses,
+  gateways,
   onClose,
 }: {
   secret?: SecretLike;
   certificates: CertificateLike[];
   ingresses: IngressLike[];
+  gateways: GatewayListing;
   onClose: () => void;
 }) {
   const leave = (go: () => void) => {
@@ -230,6 +241,7 @@ export function SecretDrawer({
   const created = parsedTime(secret?.metadata.creationTimestamp);
   const servedBy = secret ? ingressesServing(secret, ingresses) : [];
   const annotations = secret ? annotationsOfInterest(secret) : [];
+  const references = secret ? gatewayReferencesFor(gateways, secret) : [];
 
   return (
     <ObjectDrawer
@@ -263,6 +275,23 @@ export function SecretDrawer({
                     </DrawerLink>
                   </span>
                 ))}
+          </dd>
+          <dt>Gateway listeners</dt>
+          <dd>
+            {references.length === 0 ? (
+              gatewayListingNotes[gateways.state]
+            ) : (
+              <>
+                {references.map(({ gateway, listener, resolution }) => (
+                  <div key={`${gateway}/${listener}`}>
+                    {gateway} / {listener} · {resolution}
+                  </div>
+                ))}
+                <div>
+                  Each listener declares this Secret. Resolution applies to all its references.
+                </div>
+              </>
+            )}
           </dd>
           <dt>cert-manager annotations</dt>
           <dd>

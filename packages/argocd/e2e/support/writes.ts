@@ -17,6 +17,41 @@ export const OLD_GUESTBOOK = "5c2d89b";
 export const JSON_PATCH = "application/json-patch+json";
 export const BAR = '[data-section="selection"]';
 
+export async function captureRefreshPatches(session: Session, confirm: () => Promise<unknown>) {
+  const patches: { path: string; postData?: string }[] = [];
+  const stop = session.on<{ request: { url: string; method: string; postData?: string } }>(
+    "Network.requestWillBeSent",
+    ({ request }) => {
+      const path = new URL(request.url).pathname;
+
+      if (
+        request.method !== "PATCH" ||
+        !path.startsWith("/api-kube/") ||
+        !/\/applications\/[^/]+$/.test(path)
+      )
+        return;
+
+      patches.push({ path, postData: request.postData });
+    },
+  );
+
+  try {
+    await session.send("Network.enable", { maxPostDataSize: 4096 });
+    await confirm();
+
+    return patches.map(({ path, postData }) => {
+      const body = JSON.parse(postData ?? "null") as {
+        metadata?: { annotations?: Record<string, unknown> };
+      } | null;
+
+      return { path, mode: body?.metadata?.annotations?.["argocd.argoproj.io/refresh"] };
+    });
+  } finally {
+    stop();
+    await session.send("Network.disable");
+  }
+}
+
 export function argocdWrites(context: () => { session: Session; frame: number }) {
   const js = <T>(code: string) => context().session.evaluate<T>(code, context().frame);
   const get = (path: string) => clusterObject(context().session, context().frame, path);

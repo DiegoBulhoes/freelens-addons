@@ -1,5 +1,6 @@
+import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { masterOf, readyCount } from "../api/objects/nodes";
 import {
   bulkRestartRefusal,
@@ -25,10 +26,15 @@ import { useInventory } from "../hooks/use-inventory";
 import { restartWithProgress } from "../objects/dialogs";
 import { RedisDrawer } from "../objects/redis-drawer";
 
+const {
+  Component: { Icon, MenuItem },
+} = Renderer;
+
 /** The route params index.tsx declares, plus what the registration passes. */
 export type RedisListPageProps = RouteProps & {
   kind: RedisKind;
   open: OpenPage;
+  openMetrics: (key: string) => void;
 };
 
 const rowKey = (row: RedisRow) => keyOf(row.object);
@@ -37,6 +43,7 @@ function columnsFor(kind: RedisKind): Column<RedisRow>[] {
   return [
     {
       title: "Name",
+      opensRow: true,
       className: "Redis-table__shrink",
       cell: (row) => (
         <>
@@ -123,7 +130,7 @@ function columnsFor(kind: RedisKind): Column<RedisRow>[] {
   ];
 }
 
-export const RedisListPage = observer(({ kind, params, open }: RedisListPageProps) => {
+export const RedisListPage = observer(({ kind, params, open, openMetrics }: RedisListPageProps) => {
   const { stores, rows } = useInventory();
   const requested = paramText(params, "filter");
   const [filter, setFilter] = useState<RowFilter>(() => filterOf(kind, requested));
@@ -132,6 +139,7 @@ export const RedisListPage = observer(({ kind, params, open }: RedisListPageProp
     name: paramText(params, "name"),
   });
   const [selectedKey, setSelectedKey] = useState(named);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const kindRows = rows.filter((row) => row.kind === kind);
   const selected = rows.find((row) => rowKey(row) === selectedKey);
   const noun = KIND_TITLES[kind].toLowerCase();
@@ -158,7 +166,16 @@ export const RedisListPage = observer(({ kind, params, open }: RedisListPageProp
       columns={columnsFor(kind)}
       keyOf={rowKey}
       searchTexts={(row) => [row.object.getName(), row.object.getNs() ?? "", row.health.label]}
+      menu={({ object }) => (
+        <MenuItem onClick={() => openMetrics(keyOf(object))}>
+          <Icon material="bar_chart" />
+          <span className="title">View metrics</span>
+        </MenuItem>
+      )}
       onOpen={(row) => setSelectedKey(rowKey(row))}
+      onOpenFrom={(element) => {
+        opener.current = element;
+      }}
       empty={
         kindRows.length === 0
           ? emptyText(stores.state, `No ${noun} in the namespaces in scope.`)
@@ -189,10 +206,15 @@ export const RedisListPage = observer(({ kind, params, open }: RedisListPageProp
       }
     >
       <RedisDrawer
+        openMetrics={openMetrics}
         row={selected}
         rows={rows}
         open={open}
-        onClose={() => setSelectedKey(undefined)}
+        onClose={() => {
+          setSelectedKey(undefined);
+          opener.current?.focus();
+          opener.current = null;
+        }}
       />
     </ListPage>
   );

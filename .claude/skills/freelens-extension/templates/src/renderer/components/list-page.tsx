@@ -15,6 +15,7 @@ export interface Column<Row> {
   title: string;
   className?: "__Name__-table__shrink" | "__Name__-table__fill" | "__Name__-table__number";
   cell: (row: Row) => ReactNode;
+  opensRow?: boolean;
   sortValue?: (row: Row) => string | number | undefined;
 }
 
@@ -25,7 +26,7 @@ export interface ListPageProps<Row> {
   columns: Column<Row>[];
   keyOf: (row: Row) => string;
   searchTexts: (row: Row) => string[];
-  onOpen?: (row: Row) => void;
+  onOpen?: (row: Row, returnFocus: () => void) => void;
   menu?: (row: Row) => Renderer.Component.MenuActionsProps["children"];
   empty: string;
   /** `data-section`, for an e2e suite to find the list. */
@@ -162,7 +163,12 @@ function ListPageView<Row>(props: ListPageProps<Row>) {
                     props.onOpen
                       ? (event) => {
                           event.preventDefault();
-                          props.onOpen?.(row);
+                          const opener =
+                            event.currentTarget.querySelector<HTMLButtonElement>(
+                              "[data-row-opener]",
+                            );
+
+                          props.onOpen?.(row, () => opener?.focus());
                         }
                       : undefined
                   }
@@ -182,7 +188,24 @@ function ListPageView<Row>(props: ListPageProps<Row>) {
                   )}
                   {columns.map((column) => (
                     <td key={column.title} className={column.className}>
-                      {column.cell(row)}
+                      {column.opensRow && props.onOpen ? (
+                        <button
+                          type="button"
+                          className="__Name__-link"
+                          data-row-opener
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            const opener = event.currentTarget;
+
+                            props.onOpen?.(row, () => opener.focus());
+                          }}
+                        >
+                          {column.cell(row)}
+                        </button>
+                      ) : (
+                        column.cell(row)
+                      )}
                     </td>
                   ))}
                   {props.menu && (

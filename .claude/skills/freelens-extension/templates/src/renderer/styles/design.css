@@ -595,6 +595,20 @@ button.__Name__-chip:hover {
   line-height: 0;
 }
 
+/* Keep the host's native input keyboard-accessible behind its visual check icon. */
+.__Name__-table__check .Checkbox input[type="checkbox"] {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.__Name__-table__check .Checkbox input:focus-visible + .check-icon {
+  outline: 2px solid var(--colorInfo);
+  outline-offset: 2px;
+}
+
 .__Name__-table__row--selected td {
   background: var(--tableBgcSelected, var(--__NAME__-surface-hover));
 }
@@ -1026,4 +1040,34 @@ button.__Name__-chip:hover {
 
 .__Name__-text--ok {
   color: var(--__NAME__-tone-ok);
+}
+
+/* The box sets the chart's height; the legend flows below, as on the host's resource charts. */
+.__Name__-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--__NAME__-gap-sm);
+}
+
+.__Name__-chart {
+  align-content: start;
+  min-width: 0;
+}
+
+.__Name__-chart .chart-container {
+  position: relative;
+  height: 200px;
+}
+
+.__Name__-chart .legend {
+  justify-content: center;
+}
+
+.__Name__-chart__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--__NAME__-gap-sm) var(--__NAME__-gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

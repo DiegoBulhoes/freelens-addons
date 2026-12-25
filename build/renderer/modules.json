@@ -1,0 +1,165 @@
+[
+  {
+    "source": "build/renderer/api/writes/bulk-failure.ts",
+    "destination": "api/writes/bulk-failure.ts",
+    "addons": ["cnpg", "mongodb", "opentelemetry"]
+  },
+  {
+    "source": "build/renderer/hooks/load-stores.ts",
+    "destination": "hooks/load-stores.ts",
+    "addons": ["mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/components/list-page.tsx",
+    "destination": "components/list-page.tsx",
+    "addons": ["redis", "mongodb", "opentelemetry"]
+  },
+  {
+    "source": "build/renderer/api/writes/bulk.ts",
+    "destination": "api/writes/bulk.ts",
+    "addons": ["opentelemetry", "mongodb"]
+  },
+  {
+    "source": "build/renderer/api/shared/verdict.ts",
+    "destination": "api/shared/verdict.ts",
+    "addons": ["redis", "mongodb"]
+  },
+  {
+    "source": "build/renderer/api/shared/host-links.ts",
+    "destination": "api/shared/host-links.ts",
+    "addons": ["redis", "cnpg", "mongodb"]
+  },
+  {
+    "source": "build/renderer/components/performance.tsx",
+    "destination": "components/performance.tsx",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/api/performance/metric-format.ts",
+    "destination": "api/performance/metric-format.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/components/metric-summary.ts",
+    "destination": "components/metric-summary.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/components/metric-plot.ts",
+    "destination": "components/metric-plot.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/components/prepare-chart-series.ts",
+    "destination": "components/prepare-chart-series.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/api/performance/prometheus-history.ts",
+    "destination": "api/performance/prometheus-history.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/components/use-kube-store.ts",
+    "destination": "components/use-kube-store.ts",
+    "addons": [
+      "argocd",
+      "cert-manager",
+      "cnpg",
+      "mongodb",
+      "opentelemetry",
+      "prometheus",
+      "redis",
+      "trivy"
+    ]
+  },
+  {
+    "source": "build/renderer/components/metric-plot-card.tsx",
+    "destination": "components/metric-plot-card.tsx",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/components/confirm.tsx",
+    "destination": "components/confirm.tsx",
+    "addons": ["cnpg", "mongodb", "redis", "opentelemetry", "cert-manager"]
+  },
+  {
+    "source": "build/renderer/components/bulk.tsx",
+    "destination": "components/bulk.tsx",
+    "addons": ["cnpg", "mongodb", "opentelemetry", "redis"]
+  },
+  {
+    "source": "build/renderer/components/object-drawer.tsx",
+    "destination": "components/object-drawer.tsx",
+    "addons": ["cnpg", "mongodb", "redis", "trivy", "opentelemetry", "argocd", "cert-manager"]
+  },
+  {
+    "source": "build/renderer/components/selection-bar.tsx",
+    "destination": "components/selection-bar.tsx",
+    "addons": ["cnpg", "mongodb", "redis", "opentelemetry", "argocd", "cert-manager"]
+  },
+  {
+    "source": "build/renderer/components/commands-section.tsx",
+    "destination": "components/commands-section.tsx",
+    "addons": ["cnpg", "mongodb", "redis", "opentelemetry"]
+  },
+  {
+    "source": "build/renderer/components/stat-card.tsx",
+    "destination": "components/stat-card.tsx",
+    "addons": ["cnpg", "mongodb", "redis", "prometheus", "trivy", "argocd", "cert-manager"]
+  },
+  {
+    "source": "build/renderer/hooks/use-performance-history.ts",
+    "destination": "hooks/use-performance-history.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/hooks/use-performance.ts",
+    "destination": "hooks/use-performance.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/api/performance/history.ts",
+    "destination": "api/performance/history.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/api/shared/namespace-scope.ts",
+    "destination": "api/shared/namespace-scope.ts",
+    "addons": ["cnpg", "mongodb", "redis", "prometheus"]
+  },
+  {
+    "source": "build/renderer/api/shared/table.ts",
+    "destination": "api/shared/table.ts",
+    "addons": [
+      "argocd",
+      "cert-manager",
+      "cnpg",
+      "mongodb",
+      "opentelemetry",
+      "prometheus",
+      "redis",
+      "trivy"
+    ]
+  },
+  {
+    "source": "build/renderer/api/performance/samples.ts",
+    "destination": "api/performance/samples.ts",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/api/performance/exec-permission.ts",
+    "destination": "api/performance/exec-permission.ts",
+    "addons": ["mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/components/monitoring.tsx",
+    "destination": "components/monitoring.tsx",
+    "addons": ["cnpg", "mongodb", "redis"]
+  },
+  {
+    "source": "build/renderer/components/database-metrics.tsx",
+    "destination": "components/database-metrics.tsx",
+    "addons": ["cnpg", "mongodb", "redis"]
+  }
+]

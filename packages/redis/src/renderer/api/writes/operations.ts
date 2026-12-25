@@ -79,11 +79,14 @@ export function scaleAdvice(
   return refused ? { refused, warnings: [] } : { warnings: scaleWarnings(object, count) };
 }
 
-export function scalePatch(object: RedisLike, count: number) {
-  const spec: Record<string, unknown> = { clusterSize: count };
+/** Without a new count, capture the existing scale fields for a merge-patch undo. */
+export function scalePatch(object: RedisLike, count?: number) {
+  const spec: Record<string, unknown> = { clusterSize: count ?? object.spec.clusterSize ?? null };
 
-  if (object.spec.redisLeader?.replicas !== undefined) spec.redisLeader = { replicas: count };
-  if (object.spec.redisFollower?.replicas !== undefined) spec.redisFollower = { replicas: count };
+  if (object.spec.redisLeader?.replicas !== undefined)
+    spec.redisLeader = { replicas: count ?? object.spec.redisLeader.replicas };
+  if (object.spec.redisFollower?.replicas !== undefined)
+    spec.redisFollower = { replicas: count ?? object.spec.redisFollower.replicas };
 
   return { spec };
 }
@@ -283,6 +286,23 @@ export function failoverCommand(sentinel: RedisLike): string[] {
     "-c",
     `redis-cli -p 26379${tlsFlags(sentinel)}${authFlag(sentinel)} SENTINEL failover ${group}`,
   ];
+}
+
+export function performanceCommand(object: RedisLike): string[] {
+  const kind = kindOf(object);
+  const client = `redis-cli --raw${kind === "Sentinel" ? " -p 26379" : ""}${tlsFlags(object)}${authFlag(object)}`;
+  if (kind === "Sentinel") {
+    return [
+      "sh",
+      "-ec",
+      `${client} INFO server; printf '\n---quorum---\n'; ${client} SENTINEL CKQUORUM "$1"`,
+      "sentinel",
+      object.spec.redisSentinelConfig?.masterGroupName ?? "myMaster",
+    ];
+  }
+
+  const cluster = kind === "Cluster" ? `; printf '\n---cluster---\n'; ${client} CLUSTER NODES` : "";
+  return ["sh", "-ec", `${client} INFO${cluster}`];
 }
 
 /** Run in a sentinel pod: one line per replica it knows, its IP and its flags. */

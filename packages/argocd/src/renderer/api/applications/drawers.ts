@@ -4,12 +4,31 @@ import { FREEZE_DESCRIPTION, isFrozen } from "../projects/freeze";
 import type { DrawerState } from "../shared/drawer-state";
 import type { LoadState } from "../shared/store-state";
 import { plural } from "../shared/text";
-import type { ResourceGroupKind, SyncWindow } from "../shared/types";
+import type { ApplicationSource, ResourceGroupKind, SyncWindow } from "../shared/types";
 import { autoSyncExtras, autoSyncOf, autoSyncToResume, describeAutoSync } from "../writes/patches";
 import { Application } from "./application";
 import { getParentOf } from "./insights";
 
 const ARGOCD_API = "/apis/argoproj.io/v1alpha1";
+
+export function formatTime(timestamp: string | undefined): string {
+  if (!timestamp) return "—";
+
+  const parsed = Date.parse(timestamp);
+
+  return Number.isNaN(parsed) ? timestamp : new Date(parsed).toLocaleString();
+}
+
+export function describeSource(source: ApplicationSource): string {
+  const target = source.chart
+    ? `chart ${source.chart}`
+    : source.path && source.path !== "."
+      ? source.path
+      : "repository root";
+  const revision = source.targetRevision ? ` @ ${source.targetRevision}` : "";
+
+  return `${target}${revision}`;
+}
 
 /** The Application drawer's banner: its worst finding, as the overview reports it. */
 export function applicationState(application: Application, now: number): DrawerState | undefined {

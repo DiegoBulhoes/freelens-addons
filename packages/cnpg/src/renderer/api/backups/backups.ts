@@ -108,7 +108,31 @@ function archivingState(
   return condition?.status === "True" ? "working" : undefined;
 }
 
+export const RESTORE_CHECK = "freelens-addons.dev/restore-check";
+
+export function restoreCheck(backup: BackupLike): string {
+  const stamp = backup.metadata.annotations?.[RESTORE_CHECK]?.split("/");
+  const [uid, id, outcome, checkedAt] = stamp ?? [];
+  if (
+    backup.status?.phase !== "completed" ||
+    !backup.metadata.uid ||
+    !backup.status.backupId ||
+    uid !== backup.metadata.uid ||
+    id !== backup.status.backupId ||
+    !Number.isFinite(Date.parse(checkedAt ?? ""))
+  ) {
+    return "No restore result recorded";
+  }
+
+  if (outcome === "passed") return `SQL restore check passed · ${checkedAt}`;
+  if (outcome === "failed") return `Restore check failed · ${checkedAt}`;
+
+  return "No restore result recorded";
+}
+
 export interface BackupFacts {
+  completed?: BackupLike;
+  failed?: BackupLike;
   config: BackupConfig;
   lastSuccess?: string;
   lastFailure?: string;
@@ -135,15 +159,20 @@ export function backupFacts(
     (each) => each.getNs() === cluster.getNs() && each.getName() === config.objectStore,
   );
   const window = store?.status?.serverRecoveryWindow?.[config.serverName ?? cluster.getName()];
+  const [completed] = backupsNewestFirst(
+    own.filter((backup) => backup.status?.phase === "completed"),
+  );
   const [failed] = backupsNewestFirst(own.filter((backup) => backup.status?.phase === "failed"));
   const archiving = conditionOf(cluster, "ContinuousArchiving");
 
   return {
     config,
+    completed,
+    failed,
     lastSuccess: latest(
       window?.lastSuccessfulBackupTime,
       cluster.status?.lastSuccessfulBackup,
-      ...own.filter((backup) => backup.status?.phase === "completed").map(backupTime),
+      completed ? backupTime(completed) : undefined,
     ),
     lastFailure: latest(
       window?.lastFailedBackupTime,

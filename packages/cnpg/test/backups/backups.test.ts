@@ -4,6 +4,8 @@ import {
   backupFacts,
   backupHealth,
   backupTime,
+  RESTORE_CHECK,
+  restoreCheck,
   STALE_AFTER_MS,
   scheduleInterval,
   staleAfter,
@@ -383,5 +385,29 @@ describe("how long ago", () => {
     expect(ago("not a date", 0)).toBe("—");
     expect(ago(new Date(0).toISOString(), 120_000)).toBe("2m ago");
     expect(ago(new Date(0).toISOString(), 10_000)).toBe("just now");
+  });
+});
+
+describe("SQL restore evidence", () => {
+  it("requires a completed backup and evidence for its Kubernetes UID and Barman ID", () => {
+    const selected = backups().find(
+      (backup) =>
+        backup.status?.phase === "completed" && backup.status.backupId && backup.metadata.uid,
+    );
+    if (!selected) throw new Error("missing completed Barman backup");
+    const at = "2026-12-19T23:00:00.000Z";
+    const stamped = (id: string, outcome: string, checkedAt = at) =>
+      variantOf(selected, (raw) => {
+        raw.metadata.annotations = {
+          [RESTORE_CHECK]: `${selected.metadata.uid}/${id}/${outcome}/${checkedAt}`,
+        };
+      });
+    const id = selected.status?.backupId ?? "";
+    expect(restoreCheck(selected)).toBe("No restore result recorded");
+    expect(restoreCheck(stamped("different", "passed"))).toBe("No restore result recorded");
+    expect(restoreCheck(stamped(id, "passed", "garbage"))).toBe("No restore result recorded");
+    expect(restoreCheck(stamped(id, "unknown"))).toBe("No restore result recorded");
+    expect(restoreCheck(stamped(id, "passed"))).toBe(`SQL restore check passed · ${at}`);
+    expect(restoreCheck(stamped(id, "failed"))).toBe(`Restore check failed · ${at}`);
   });
 });

@@ -35,6 +35,19 @@ describe("a Prometheus drawer", () => {
     frame,
   }));
 
+  const fixPreviews = () =>
+    session.evaluate<{ label: string; previews: { visible: boolean; yaml: string }[] }[]>(
+      `[...document.querySelectorAll('${DRAWER} [data-section="prometheus-monitor-fix"] .Prometheus-row')].map((row) => ({
+        label: row.querySelector(".Prometheus-row__name").textContent.trim(),
+        previews: [...row.querySelectorAll(".Prometheus-yaml")].map((preview) => ({
+          visible: preview.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
+            preview.getBoundingClientRect().height > 0 && preview.getBoundingClientRect().width > 0,
+          yaml: preview.textContent.trim(),
+        })),
+      }))`,
+      frame,
+    );
+
   describe("a monitor's", () => {
     it("shows down-path down, with the error Prometheus gives, the Kubernetes check and commands", async () => {
       await openRow(
@@ -60,8 +73,11 @@ describe("a Prometheus drawer", () => {
 
       expect(live.length).toBeGreaterThan(0);
       expect(live.some((each) => each.includes("404"))).toBe(true);
-      expect(await texts(`${DRAWER} [data-section="prometheus-monitor-endpoints"] dd`)).toContain(
-        "Has endpoints",
+      // Kubernetes endpoint checks and Prometheus scrape results arrive independently.
+      await waitFor("down-path to show its Kubernetes endpoints", async () =>
+        (await texts(`${DRAWER} [data-section="prometheus-monitor-endpoints"] dd`)).includes(
+          "Has endpoints",
+        ),
       );
       expect(
         await countOf(
@@ -85,17 +101,29 @@ describe("a Prometheus drawer", () => {
 
       expect(await bannerSaying("Not selected")).toBe("Not selected");
 
-      const fixes = await texts(
-        `${DRAWER} [data-section="prometheus-monitor-fix"] .Prometheus-row__name`,
-      );
+      const corrections = await fixPreviews();
+      const fixes = corrections.map(({ label }) => label);
+      const expectedLabels = [
+        { source: "Prometheus monitoring/seed", scraper: "prometheus" },
+        { source: "TargetAllocator of otel-collectors/scraper", scraper: "otel" },
+      ];
 
-      expect(fixes.length).toBeGreaterThan(0);
-      expect(fixes.every((each) => each.startsWith("Labels to join"))).toBe(true);
-      expect(
-        (await texts(`${DRAWER} [data-section="prometheus-monitor-fix"] .Prometheus-yaml`)).every(
-          (each) => each.includes("labels:"),
-        ),
-      ).toBe(true);
+      expect(corrections).toEqual(
+        expectedLabels.map(({ source, scraper }) => ({
+          label: `Labels to join ${source}`,
+          previews: [
+            {
+              visible: true,
+              yaml: [
+                `# Labels that ${source} selects on.`,
+                "metadata:",
+                "  labels:",
+                `    scraper: ${scraper}`,
+              ].join("\n"),
+            },
+          ],
+        })),
+      );
 
       expect(await session.evaluate<number>(`${toolbarIcons("content_copy")}.length`, frame)).toBe(
         fixes.length,
@@ -144,12 +172,12 @@ describe("a Prometheus drawer", () => {
       expect(await texts(`${DRAWER} [data-section="prometheus-monitor-endpoints"] dd`)).toContain(
         "Port not found",
       );
-      expect(
-        await texts(`${DRAWER} [data-section="prometheus-monitor-fix"] .Prometheus-row__name`),
-      ).toEqual(["The port to scrape"]);
-      expect(
-        (await texts(`${DRAWER} [data-section="prometheus-monitor-fix"] .Prometheus-yaml`))[0],
-      ).toMatch(/- port: web # was: metrics/);
+      expect(await fixPreviews()).toEqual([
+        {
+          label: "The port to scrape",
+          previews: [{ visible: true, yaml: expect.stringMatching(/- port: web # was: metrics/) }],
+        },
+      ]);
     }, 120_000);
 
     it("links kubelet's Prometheus to the Instances list and its Service to the host's", async () => {

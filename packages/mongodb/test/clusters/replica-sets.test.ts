@@ -178,3 +178,35 @@ describe("a primary it cannot see", () => {
     });
   });
 });
+
+describe("partial failure details", () => {
+  it("uses a member's problem when the failed operator supplied no message", () => {
+    const rs = named(replicaSets(), "legacy-rs");
+    const failed = changed(rs, {}, { ...rs.status, phase: "Failed", message: undefined });
+    const members = membersOf(failed, pods(), pvcs(), agentsOf(failed, agents()));
+
+    expect(replicaSetHealth(failed, members)).toEqual({
+      tone: "critical",
+      label: "Failed",
+      reason: expect.stringMatching(/not bound/),
+    });
+    expect(replicaSetHealth(failed, [])).toEqual({
+      tone: "critical",
+      label: "Failed",
+      reason: "The operator gave up on it.",
+    });
+  });
+
+  it("does not call a partially unread set primary-less when the known member is primary", () => {
+    const rs = named(replicaSets(), "catalog-rs");
+    const members = membersOf(rs, pods(), pvcs(), agentsOf(rs, agents())).map((member) =>
+      member.role === "secondary" ? { ...member, role: undefined } : member,
+    );
+
+    expect(replicaSetHealth(rs, members)).toEqual({
+      tone: "ok",
+      label: "Healthy",
+      reason: "3 of 3 members ready.",
+    });
+  });
+});

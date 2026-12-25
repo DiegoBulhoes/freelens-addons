@@ -58,7 +58,7 @@ export function ApplicationMenuItem({ object, toolbar, onChanged }: ApplicationM
         return menuEntry(
           "logs",
           "subject",
-          "Opens the logs of the Application's first pod",
+          "Opens logs for the Application",
           "Logs",
           () => void openLogsAndReport(object),
         );

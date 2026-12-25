@@ -186,3 +186,25 @@ describe("instance keys and statuses", () => {
     expect(primaryStatus(cluster, undefined)).toBeUndefined();
   });
 });
+
+describe("incomplete replication information", () => {
+  it("does not infer disconnected replicas while the primary's status is unavailable", () => {
+    const cluster = clusterNamed("orders-db");
+
+    expect(clusterLags(cluster, {})).toEqual([]);
+    expect(primaryStatus(cluster, {})).toBeUndefined();
+  });
+
+  it("warns when a slot's retained WAL is unreserved, even if it remains active", () => {
+    const primary = instanceStatus("orders-db-2");
+    const [slot] = primary.replicationSlotsInfo ?? [];
+    if (!slot) throw new Error("orders-db-2 reports no slot");
+
+    const [row] = slotRows({
+      ...primary,
+      replicationSlotsInfo: [{ ...slot, active: true, walStatus: "unreserved" }],
+    });
+    expect(row?.tone).toBe("warning");
+    expect(row?.slot.walStatus).toBe("unreserved");
+  });
+});

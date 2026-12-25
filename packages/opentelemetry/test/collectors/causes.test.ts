@@ -13,6 +13,7 @@ import {
   MAX_ATTEMPTS,
   MAX_READS,
   needsLog,
+  pruneCauseReads,
   RETRY_MS,
   readSlots,
   retryIn,
@@ -237,5 +238,60 @@ describe("reading a crash's previous log", () => {
     expect(readSlots(0)).toBe(MAX_READS);
     expect(readSlots(MAX_READS - 3)).toBe(3);
     expect(readSlots(MAX_READS + 2)).toBe(0);
+  });
+});
+
+describe("retaining collector log reads", () => {
+  it("drops old restart counts and replaced pods as the watched keys change", () => {
+    const cache = new Map<string, CauseRead>();
+
+    for (let generation = 0; generation < 4; generation += 1) {
+      for (let restart = 1; restart <= 3; restart += 1) {
+        const pod = variant(broken(), (data) => {
+          data.metadata.uid = `replacement-${generation}`;
+          data.status = {
+            ...data.status,
+            containerStatuses: (data.status?.containerStatuses ?? []).map((status) => ({
+              ...status,
+              restartCount: restart,
+            })),
+          };
+        });
+        const key = causeKey(pod);
+
+        cache.set(key, afterRead(startRead(undefined), { log: collectorLog() }, NOW));
+        pruneCauseReads(cache, [[key]]);
+        expect([...cache.keys()]).toEqual([key]);
+      }
+    }
+
+    pruneCauseReads(cache, []);
+    expect(cache.size).toBe(0);
+  });
+
+  it("keeps one pending read across pages and discards its result after the last page leaves", () => {
+    const key = causeKey(broken());
+    const other = causeKey(gateway());
+    const pending = startRead(undefined);
+    const retry = afterRead(startRead(undefined), { log: "" }, NOW);
+    const cache = new Map([
+      [key, pending],
+      [other, retry],
+    ]);
+
+    pruneCauseReads(cache, [[key], [key, other]]);
+    expect(isDue(cache.get(key), NOW)).toBe(false);
+    expect(cache.get(other)).toBe(retry);
+
+    pruneCauseReads(cache, [[key]]);
+    expect(cache.get(key)).toBe(pending);
+    expect(cache.has(other)).toBe(false);
+
+    pruneCauseReads(cache, []);
+    expect(cache.get(key)).toBe(pending);
+
+    cache.set(key, afterRead(pending, { log: collectorLog() }, NOW));
+    pruneCauseReads(cache, []);
+    expect(cache.size).toBe(0);
   });
 });

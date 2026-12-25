@@ -32,6 +32,7 @@ import { CertManagerStyles } from "../components/styles";
 import { CellLink, type Column, Table } from "../components/table";
 import { paramText } from "../hooks/route-params";
 import { useCertManagerStores } from "../hooks/use-cert-manager-stores";
+import { useGatewayReferences } from "../hooks/use-gateway-references";
 import { type ListPageRouteProps, useRequestedFilter } from "../hooks/use-list-params";
 import { useTlsInventory } from "../hooks/use-tls-inventory";
 import { openHostList, SecretDrawer, ServedDrawer } from "./drawers";
@@ -41,6 +42,7 @@ const servedKey = (entry: ServedTls) => `${entry.namespace}/${entry.ingress}/${e
 export const UnmanagedPage = observer(({ params, extension }: ListPageRouteProps) => {
   const stores = useCertManagerStores();
   const tls = useTlsInventory();
+  const gateways = useGatewayReferences();
   const [filter, setFilter] = useRequestedFilter(
     paramText(params, "filter"),
     isServedFilter,
@@ -276,6 +278,7 @@ export const UnmanagedPage = observer(({ params, extension }: ListPageRouteProps
         secret={unmanagedSecrets.find((secret) => keyOf(secret) === openSecret)}
         certificates={stores.certificates}
         ingresses={tls.ingresses}
+        gateways={gateways}
         onClose={() => setOpenSecret(undefined)}
       />
     </div>

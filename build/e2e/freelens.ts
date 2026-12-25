@@ -2,7 +2,7 @@ import { type ExecutionContext, listTargets, Session } from "./cdp";
 
 const DEBUG_PORT = Number(process.env.FREELENS_DEBUG_PORT ?? 9222);
 
-const CLUSTER_ORIGIN = /^https:\/\/[0-9a-f]+\.renderer\.freelens\.app/;
+const CLUSTER_ORIGIN = /^https:\/\/[a-z0-9-]+\.renderer\.freelens\.app(?::\d+)?$/;
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -354,18 +354,25 @@ async function pickNamespaceOption(
 export const DEV_NODE = "freelens-addons-dev";
 
 /** The suites click buttons that write: never drive a window opened on another cluster. */
-export async function assertDevCluster(session: Session, contextId: number): Promise<void> {
+export async function assertDevCluster(
+  session: Pick<Session, "evaluate">,
+  contextId: number,
+): Promise<void> {
   // Right after a cluster opens the proxy can answer without a node list; that proves nothing yet.
-  const nodes =
-    (await waitFor(
-      "the cluster's node list",
-      () =>
-        session.evaluate<string[] | undefined>(
-          `fetch("/api-kube/api/v1/nodes").then((response) => response.json()).then((list) => Array.isArray(list.items) ? list.items.map((node) => node.metadata.name) : undefined).catch(() => undefined)`,
-          contextId,
-        ),
-      60_000,
-    ).catch(() => undefined)) ?? [];
+  const nodes = await waitFor("the cluster's node list", () =>
+    session.evaluate<string[]>(
+      `fetch("/api-kube/api/v1/nodes").then(async (response) => {
+        const text = await response.text();
+        if (!response.ok) throw new Error("HTTP " + response.status + ": " + text.slice(0, 200));
+        const { items } = JSON.parse(text);
+        if (!Array.isArray(items)) throw new Error("no node list in: " + text.slice(0, 200));
+        return items.map((node) => node.metadata.name);
+      })`,
+      contextId,
+    ),
+  ).catch((cause: Error) => {
+    throw new Error(`refusing: cannot tell which cluster is open: ${cause.message}`, { cause });
+  });
 
   if (nodes.length !== 1 || nodes[0] !== DEV_NODE) {
     throw new Error(
@@ -480,7 +487,7 @@ export async function overflowsSideways(
 }
 
 export async function proxyFetch(
-  session: Session,
+  session: Pick<Session, "evaluate">,
   contextId: number,
   apiPath: string,
   init?: { method: string; contentType: string; body?: string },

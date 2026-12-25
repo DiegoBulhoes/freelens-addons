@@ -1,5 +1,6 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
+import { backupTime, restoreCheck } from "../api/backups/backups";
 import {
   isHibernated,
   lastSwitchover,
@@ -27,7 +28,7 @@ import type { InstanceStatus } from "../api/shared/types";
 import { withCause, worse } from "../api/shared/verdict";
 import { clusterCommands } from "../api/writes/operations";
 import { CommandsSection, copyText } from "../components/commands-section";
-import { DrawerLink, followHost } from "../components/drawer-link";
+import { DrawerLink, followHost, followPage } from "../components/drawer-link";
 import { ObjectDrawer } from "../components/object-drawer";
 import { Status } from "../components/status";
 import type { CnpgStores } from "../hooks/use-cnpg-stores";
@@ -77,17 +78,13 @@ function stateOf(row: ClusterRow | undefined, cause: string | undefined, now: nu
 function ClusterFacts({
   row,
   statuses,
-  metrics,
-  now,
   onClose,
 }: {
   row: ClusterRow;
   statuses: Record<string, InstanceStatus | undefined>;
-  metrics: Metrics | undefined;
-  now: number;
   onClose: () => void;
 }) {
-  const { cluster } = row;
+  const { cluster, backupFacts: facts } = row;
   const source = replicaSourceOf(cluster);
   const replicas = replicaNames(cluster);
   const podLink = (name: string) => (
@@ -112,6 +109,47 @@ function ClusterFacts({
       <dd>
         <Status tone={row.backup.tone} label={row.backup.label} />
       </dd>
+      <dt>Backup evidence</dt>
+      <dd>
+        {facts.completed
+          ? `${facts.completed.getName()} · ${backupTime(facts.completed)} · ${facts.completed.status?.method ?? facts.completed.spec.method ?? "Method unavailable"}`
+          : facts.lastSuccess
+            ? `Completion reported at ${facts.lastSuccess} · Backup object unavailable`
+            : "No completed backup observed"}
+      </dd>
+      {facts.lastSuccess &&
+        (!facts.completed ||
+          Date.parse(backupTime(facts.completed)) < Date.parse(facts.lastSuccess)) && (
+          <>
+            <dt>Last success reported by controller</dt>
+            <dd>{facts.lastSuccess}</dd>
+          </>
+        )}
+      <dt>Restore check</dt>
+      <dd data-section="cnpg-restore-check">
+        {facts.completed ? restoreCheck(facts.completed) : "No restore result recorded"}
+      </dd>
+      {facts.lastFailure && (
+        <>
+          <dt>Last backup failure</dt>
+          <dd>
+            {facts.failed && backupTime(facts.failed) === facts.lastFailure
+              ? `${facts.failed.getName()} · ${facts.lastFailure}`
+              : facts.lastFailure}
+          </dd>
+        </>
+      )}
+      <dt>Configured backup method</dt>
+      <dd>{facts.config.plugin ?? facts.config.method ?? "None configured"}</dd>
+      <dt>WAL archive</dt>
+      <dd>
+        {facts.archiving ?? (facts.config.archivesWal ? "Status unavailable" : "Not configured")}
+        {facts.archivingMessage && ` · ${facts.archivingMessage}`}
+      </dd>
+      <dt>Backup schedules</dt>
+      <dd>
+        {facts.schedules ? `${facts.activeSchedules} active of ${facts.schedules}` : "None found"}
+      </dd>
       {source && (
         <>
           <dt>Replica of</dt>
@@ -131,35 +169,12 @@ function ClusterFacts({
       </dd>
       <dt>Last switchover</dt>
       <dd>{lastSwitchover(cluster) ?? "None since it was created"}</dd>
-      <dt>Recoverable since</dt>
+      <dt>Reported recovery window starts</dt>
       <dd>{row.recoverableFrom ?? "—"}</dd>
       <dt>System ID</dt>
       <dd className="CNPG-mono">{cluster.status?.systemID ?? "—"}</dd>
       <dt>WAL position</dt>
       <dd className="CNPG-mono">{walPositionOf(primaryStatus(cluster, statuses)) ?? "—"}</dd>
-      <dt>Postgres up</dt>
-      <dd>
-        {metrics?.startedAt
-          ? `${describeUptime(metrics, now)}, since ${new Date(metrics.startedAt).toISOString()}`
-          : "—"}
-      </dd>
-      <dt>Size</dt>
-      <dd>
-        {metrics && metrics.databases.length > 0 ? (
-          <>
-            {formatBytes(totalBytes(metrics))}
-            <span className="CNPG-muted">
-              {" "}
-              ·{" "}
-              {metrics.databases
-                .map((database) => `${database.name} ${formatBytes(database.bytes)}`)
-                .join(" · ")}
-            </span>
-          </>
-        ) : (
-          "—"
-        )}
-      </dd>
       <dt>Image</dt>
       <dd className="CNPG-mono">{cluster.status?.image ?? cluster.spec.imageName ?? "—"}</dd>
       {connectionUrls(cluster).map(({ label, url }) => (
@@ -182,6 +197,43 @@ function ClusterFacts({
         </div>
       ))}
     </dl>
+  );
+}
+
+function ClusterMetrics({ metrics, now }: { metrics?: Metrics; now: number }) {
+  return (
+    <section className="CNPG-section" data-section="cnpg-drawer-metrics">
+      <h3 className="CNPG-section__title">Metrics</h3>
+      {metrics?.startedAt !== undefined || metrics?.databases.length ? (
+        <dl className="CNPG-facts">
+          <dt>Postgres up</dt>
+          <dd>
+            {metrics?.startedAt
+              ? `${describeUptime(metrics, now)}, since ${new Date(metrics.startedAt).toISOString()}`
+              : "—"}
+          </dd>
+          <dt>Size</dt>
+          <dd>
+            {metrics && metrics.databases.length > 0 ? (
+              <>
+                {formatBytes(totalBytes(metrics))}
+                <span className="CNPG-muted">
+                  {" "}
+                  ·{" "}
+                  {metrics.databases
+                    .map((database) => `${database.name} ${formatBytes(database.bytes)}`)
+                    .join(" · ")}
+                </span>
+              </>
+            ) : (
+              "—"
+            )}
+          </dd>
+        </dl>
+      ) : (
+        <p className="CNPG-section__note">No metrics sample available.</p>
+      )}
+    </section>
   );
 }
 
@@ -222,6 +274,15 @@ export const ClusterDrawer = observer(
         actions={
           cluster
             ? [
+                {
+                  icon: "bar_chart",
+                  title: "View metrics",
+                  onClick: () =>
+                    followPage(onClose, open, "metrics", {
+                      namespace: cluster.getNs(),
+                      name: cluster.getName(),
+                    }),
+                },
                 {
                   icon: "terminal",
                   title: `Opens psql on the ${primaryRole(cluster).toLowerCase()}, in a terminal tab`,
@@ -264,13 +325,8 @@ export const ClusterDrawer = observer(
       >
         {cluster && row && (
           <>
-            <ClusterFacts
-              row={row}
-              statuses={statuses}
-              metrics={metrics}
-              now={now}
-              onClose={onClose}
-            />
+            <ClusterMetrics metrics={metrics} now={now} />
+            <ClusterFacts row={row} statuses={statuses} onClose={onClose} />
 
             <InstancesSection
               cluster={cluster}

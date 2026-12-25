@@ -84,6 +84,21 @@ describe("scaling", () => {
     });
   });
 
+  it("captures independent counts before a watch updates the scaled cluster", () => {
+    const spec = { clusterSize: 3, redisLeader: { replicas: 3 }, redisFollower: { replicas: 6 } };
+    const cluster = variantOf(named("shards"), { spec });
+    const undo = scalePatch(cluster);
+    spec.clusterSize = 4;
+    spec.redisLeader.replicas = 4;
+    spec.redisFollower.replicas = 4;
+    expect(undo).toEqual({
+      spec: { clusterSize: 3, redisLeader: { replicas: 3 }, redisFollower: { replicas: 6 } },
+    });
+    expect(scalePatch(variantOf(named("cache"), { spec: {} }))).toEqual({
+      spec: { clusterSize: null },
+    });
+  });
+
   it("sets the size, and the leader and follower counts when the cluster names them", () => {
     expect(scalePatch(named("cache"), 4)).toEqual({ spec: { clusterSize: 4 } });
 

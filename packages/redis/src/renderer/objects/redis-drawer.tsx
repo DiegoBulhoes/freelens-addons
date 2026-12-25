@@ -1,7 +1,8 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
+import { Fragment } from "react";
 import { cliTarget, kindOf, masterOf, type RedisNode } from "../api/objects/nodes";
-import { type RedisRow, unreadRefusal } from "../api/objects/rows";
+import { keyOf, type RedisRow, unreadRefusal } from "../api/objects/rows";
 import {
   connectionUrls,
   describeTlsIssuer,
@@ -10,6 +11,7 @@ import {
   passwordSecretOf,
   warningsNote,
 } from "../api/objects/upkeep";
+import { redisPerformance } from "../api/performance/redis";
 import type { OpenPage } from "../api/shared/navigation";
 import type { RedisLike } from "../api/shared/types";
 import { ago } from "../api/shared/verdict";
@@ -18,6 +20,7 @@ import { CommandsSection, copyText } from "../components/commands-section";
 import { DrawerLink, HostLink } from "../components/drawer-link";
 import { ObjectDrawer } from "../components/object-drawer";
 import { Status } from "../components/status";
+import { usePerformance } from "../hooks/use-performance";
 import { useWarningEvents } from "../hooks/use-warning-events";
 import { confirmFailover, confirmScale } from "./dialogs";
 import { NodesSection, openRedisCli } from "./nodes-section";
@@ -28,11 +31,50 @@ const {
 
 const SHOWN_WARNINGS = 8;
 
+function DrawerMetrics({ row }: { row: RedisRow }) {
+  const key = keyOf(row.object);
+  const { latest, at } = usePerformance(key, (signal) => redisPerformance([row], signal));
+  const readings = (latest[key]?.readings ?? []).filter(
+    ({ metric, value, state }) =>
+      value !== undefined &&
+      !state &&
+      (metric === "Connected clients" ||
+        metric === "Memory used" ||
+        metric === "Commands" ||
+        metric === "Sentinel quorum"),
+  );
+
+  return (
+    <section className="Redis-section" data-section="redis-drawer-metrics">
+      <h3 className="Redis-section__title">Metrics</h3>
+      {readings.length ? (
+        <dl className="Redis-facts">
+          {readings.map(({ metric, target, value, unit }) => (
+            <Fragment key={JSON.stringify([metric, target])}>
+              <dt>
+                {metric} · {target}
+              </dt>
+              <dd>
+                {value?.toLocaleString(undefined, { maximumFractionDigits: 2 })} {unit}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : (
+        <p className="Redis-section__note" role="status">
+          {at === undefined ? "Reading metrics…" : "No metrics sample available."}
+        </p>
+      )}
+    </section>
+  );
+}
+
 interface RedisDrawerProps {
   row?: RedisRow;
   /** Every row, to find the pods of a replication's sentinel. */
   rows: RedisRow[];
   open: OpenPage;
+  openMetrics: (key: string) => void;
   onClose: () => void;
 }
 
@@ -40,10 +82,12 @@ function drawerActions(
   row: RedisRow,
   sentinelRow: RedisRow | undefined,
   cliNode: RedisNode | undefined,
+  viewMetrics: () => void,
 ) {
   const { object } = row;
 
   return [
+    { icon: "bar_chart", title: "View metrics", onClick: viewMetrics },
     {
       icon: "terminal",
       title: `Opens redis-cli on ${cliNode?.name ?? "a pod"}, in a terminal tab`,
@@ -188,7 +232,8 @@ function RedisFacts({
   );
 }
 
-export const RedisDrawer = observer(({ row, rows, open, onClose }: RedisDrawerProps) => {
+export const RedisDrawer = observer((props: RedisDrawerProps) => {
+  const { row, rows, open, openMetrics, onClose } = props;
   const object = row?.object;
   const now = Date.now();
   const read = useWarningEvents(object?.getNs());
@@ -208,10 +253,18 @@ export const RedisDrawer = observer(({ row, rows, open, onClose }: RedisDrawerPr
       onClose={onClose}
       state={row?.health}
       section="redis-object"
-      actions={object && row ? drawerActions(row, sentinelRow, cliNode) : []}
+      actions={
+        object && row
+          ? drawerActions(row, sentinelRow, cliNode, () => {
+              onClose();
+              openMetrics(keyOf(object));
+            })
+          : []
+      }
     >
       {object && row && (
         <>
+          <DrawerMetrics row={row} />
           <RedisFacts row={row} onClose={onClose} open={open} />
 
           <NodesSection

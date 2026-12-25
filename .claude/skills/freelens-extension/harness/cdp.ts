@@ -71,11 +71,18 @@ export class Session {
     }
   }
 
-  on<Params>(method: string, listener: (params: Params) => void): void {
+  on<Params>(method: string, listener: (params: Params) => void): () => void {
     const existing = this.listeners.get(method) ?? [];
 
     existing.push(listener as (params: never) => void);
     this.listeners.set(method, existing);
+
+    return () => {
+      const index = existing.indexOf(listener as (params: never) => void);
+
+      if (index !== -1) existing.splice(index, 1);
+      if (existing.length === 0) this.listeners.delete(method);
+    };
   }
 
   send<Result = unknown>(method: string, params: Record<string, unknown> = {}): Promise<Result> {

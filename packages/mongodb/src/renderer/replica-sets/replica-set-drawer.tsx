@@ -1,8 +1,9 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
+import { Fragment } from "react";
 
 import { primaryLabel } from "../api/clusters/members";
-import { isChangingVersion, runningVersion } from "../api/clusters/replica-sets";
+import { isChangingVersion, keyOf, runningVersion } from "../api/clusters/replica-sets";
 import type { ReplicaSetRow } from "../api/clusters/rows";
 import {
   connectionOf,
@@ -14,6 +15,7 @@ import {
   type UserView,
   warningsNote,
 } from "../api/clusters/upkeep";
+import { readMongoPerformance } from "../api/performance/mongodb";
 import type { EventLike } from "../api/shared/types";
 import { ago, plural } from "../api/shared/verdict";
 import { effectiveFcv, mongoshTarget, replicaSetCommands } from "../api/writes/operations";
@@ -21,6 +23,7 @@ import { CommandsSection, copyText } from "../components/commands-section";
 import { HostLink } from "../components/drawer-link";
 import { ObjectDrawer } from "../components/object-drawer";
 import { Status } from "../components/status";
+import { usePerformance } from "../hooks/use-performance";
 import { useWarningEvents } from "../hooks/use-warning-events";
 import { confirmDelete, confirmScale, confirmSwitch } from "./dialogs";
 import { MembersSection, openMongosh } from "./members-section";
@@ -134,13 +137,52 @@ function WarningsSection({
   );
 }
 
+function DrawerMetrics({ row }: { row: ReplicaSetRow }) {
+  const key = keyOf(row.rs);
+  const { latest, at } = usePerformance(key, (signal) => readMongoPerformance([row], signal));
+  const readings = (latest[key] ?? []).filter(
+    ({ metric, value, state }) =>
+      value !== undefined &&
+      !state &&
+      (metric === "Connections open" ||
+        metric === "Connections active" ||
+        metric === "Replication apply lag"),
+  );
+
+  return (
+    <section className="MongoDB-section" data-section="mongodb-drawer-metrics">
+      <h3 className="MongoDB-section__title">Metrics</h3>
+      {readings.length ? (
+        <dl className="MongoDB-facts">
+          {readings.map(({ metric, target, value, unit }) => (
+            <Fragment key={JSON.stringify([metric, target])}>
+              <dt>
+                {metric} · {target}
+              </dt>
+              <dd>
+                {value?.toLocaleString(undefined, { maximumFractionDigits: 2 })} {unit}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : (
+        <p className="MongoDB-section__note" role="status">
+          {at === undefined ? "Reading metrics…" : "No metrics sample available."}
+        </p>
+      )}
+    </section>
+  );
+}
+
 interface ReplicaSetDrawerProps {
   row?: ReplicaSetRow;
   agentError?: string;
+  openMetrics: (namespace: string, name: string) => void;
   onClose: () => void;
 }
 
-export const ReplicaSetDrawer = observer(({ row, agentError, onClose }: ReplicaSetDrawerProps) => {
+export const ReplicaSetDrawer = observer((props: ReplicaSetDrawerProps) => {
+  const { row, agentError, openMetrics, onClose } = props;
   const rs = row?.rs;
   const now = Date.now();
   const read = useWarningEvents(rs?.getNs());
@@ -162,6 +204,14 @@ export const ReplicaSetDrawer = observer(({ row, agentError, onClose }: ReplicaS
       actions={
         rs && row
           ? [
+              {
+                icon: "bar_chart",
+                title: "View metrics",
+                onClick: () => {
+                  onClose();
+                  openMetrics(rs.getNs() ?? "default", rs.getName());
+                },
+              },
               {
                 icon: "terminal",
                 title:
@@ -189,6 +239,7 @@ export const ReplicaSetDrawer = observer(({ row, agentError, onClose }: ReplicaS
     >
       {rs && row && (
         <>
+          <DrawerMetrics row={row} />
           <dl className="MongoDB-facts">
             <dt>Namespace</dt>
             <dd>{rs.getNs()}</dd>

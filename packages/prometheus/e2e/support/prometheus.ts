@@ -16,7 +16,6 @@ import {
   GROUP,
   LISTS,
   NODE_FILTER,
-  PODS,
   RANGE_DIALOG,
   rowsOf,
   USAGE_GROUP,
@@ -177,24 +176,6 @@ export function usageReads(at: At) {
     );
   };
 
-  /** The pod whose name starts with this, in this namespace; its generated suffix varies. */
-  const podStarting = (namespace: string, prefix: string) =>
-    waitFor(`a ${prefix} pod`, async () => {
-      const { session, frame } = at();
-      const found = await session.evaluate<string>(
-        `(() => {
-          const heads = [...document.querySelectorAll(${JSON.stringify(`${PODS} thead th`)})].map((each) => each.textContent.trim());
-          const cell = (row, title) => row.children[heads.indexOf(title)]?.textContent.trim() ?? "";
-          const row = [...document.querySelectorAll(${JSON.stringify(rowsOf(PODS))})]
-            .find((each) => cell(each, "Namespace") === ${JSON.stringify(namespace)} && cell(each, "Name").startsWith(${JSON.stringify(prefix)}));
-          return row ? cell(row, "Name") : "";
-        })()`,
-        frame,
-      );
-
-      return found || undefined;
-    });
-
   /** Waits for a cell to hold a figure: the metrics land after the list. */
   const untilCell = (section: string, key: string, title: string, shape: RegExp) =>
     waitFor(
@@ -208,7 +189,7 @@ export function usageReads(at: At) {
       120_000,
     );
 
-  return { refreshReady, podStarting, untilCell };
+  return { refreshReady, untilCell };
 }
 
 // The window and the chosen nodes outlive the page, so a run must not start on a leftover choice.

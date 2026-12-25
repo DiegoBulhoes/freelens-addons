@@ -302,3 +302,30 @@ describe("a time still to come", () => {
     expect(until("never", now)).toBe("—");
   });
 });
+
+describe("search with incomplete metadata", () => {
+  it("keeps the object and its cluster searchable without a namespace", () => {
+    const backup = backups()[0];
+    const schedule = schedules()[0];
+    const pooler = poolers()[0];
+    if (!backup || !schedule || !pooler) throw new Error("Expected inventory fixtures");
+    const withoutNamespace = <T extends object>(object: T) =>
+      variantOf(object, (raw) => {
+        delete raw.metadata.namespace;
+      });
+    const ok = { tone: "ok" as const, label: "Active", reason: "" };
+    const b = withoutNamespace(backup);
+    const s = withoutNamespace(schedule);
+    const p = withoutNamespace(pooler);
+
+    expect(backupSearchTexts(b)).toEqual([
+      b.getName(),
+      "",
+      b.spec.cluster.name,
+      expect.any(String),
+    ]);
+    expect(scheduleSearchTexts(s, ok)).toEqual([s.getName(), "", s.spec.cluster.name, "Active"]);
+    expect(poolerSearchTexts(p, ok)).toEqual([p.getName(), "", p.spec.cluster.name, "Active"]);
+    expect(searchRows([b], b.spec.cluster.name, backupSearchTexts)).toEqual([b]);
+  });
+});

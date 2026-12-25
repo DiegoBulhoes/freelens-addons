@@ -14,7 +14,7 @@ import {
   untilCluster,
 } from "../../../../build/e2e/writes";
 import { showAllAttention } from "../support/attention";
-import { APPS, argocdWrites, OLD_GUESTBOOK } from "../support/writes";
+import { APPS, argocdWrites, captureRefreshPatches, OLD_GUESTBOOK } from "../support/writes";
 
 // Each test leaves the Applications, projects and rules as the seed made them: synced where they
 // were, no sync window, the rules' images and settings unchanged. Its putBack puts the
@@ -45,17 +45,18 @@ describe("ArgoCD writes, checked in the cluster", () => {
   afterAll(thawAndClose);
 
   it("refreshes guestbook from its menu", async () => {
-    const since = Date.now();
-
     await appMenu("guestbook", "Refresh");
-    expect(await confirmDialog(session, frame, "Refresh")).toContain("Refresh guestbook?");
-    await notificationMatching(session, frame, /Refresh requested for guestbook/);
+    const since = Date.now();
+    const patches = await captureRefreshPatches(session, async () => {
+      expect(await confirmDialog(session, frame, "Refresh")).toContain("Refresh guestbook?");
+      await notificationMatching(session, frame, /Refresh requested for guestbook/);
+    });
+
+    expect(patches).toEqual([{ path: `/api-kube${APPS}/guestbook`, mode: "normal" }]);
     await untilCluster("guestbook compared again", () => reconciledSince("guestbook", since));
   });
 
   it("hard-refreshes guestbook-pinned from its drawer", async () => {
-    const since = Date.now();
-
     await showApplications();
     await js(`${hostRow(".ArgoCDApplications", "guestbook-pinned")}.click()`);
     await waitFor("its drawer", async () =>
@@ -66,8 +67,13 @@ describe("ArgoCD writes, checked in the cluster", () => {
     await js(
       `[...document.querySelectorAll(".Drawer .drawer-title i.Icon")].find((each) => each.textContent.trim() === "layers_clear").click()`,
     );
-    await confirmDialog(session, frame, "Hard refresh");
-    await notificationMatching(session, frame, /Hard refresh requested for guestbook-pinned/);
+    const since = Date.now();
+    const patches = await captureRefreshPatches(session, async () => {
+      await confirmDialog(session, frame, "Hard refresh");
+      await notificationMatching(session, frame, /Hard refresh requested for guestbook-pinned/);
+    });
+
+    expect(patches).toEqual([{ path: `/api-kube${APPS}/guestbook-pinned`, mode: "hard" }]);
     await untilCluster("guestbook-pinned compared again", () =>
       reconciledSince("guestbook-pinned", since),
     );

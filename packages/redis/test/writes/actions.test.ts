@@ -12,6 +12,7 @@ import {
   freshPlan,
   listSecretNames,
   listWarningEvents,
+  replicasSentinelsMiss,
   until,
 } from "../../src/renderer/api/writes/actions";
 import eventsJson from "../fixtures/events.json";
@@ -93,8 +94,8 @@ describe("listing Secret names", () => {
 
     expect(await listed).toEqual(
       new Map<string, unknown>([
-        ["refused", { error: "403 Forbidden" }],
-        ["silent", { error: "No answer in 20s" }],
+        ["refused", { error: "/api-kube/api/v1/namespaces/refused/secrets: 403 Forbidden" }],
+        ["silent", { error: "/api-kube/api/v1/namespaces/silent/secrets: No answer in 20s" }],
         ["redis", secrets()],
       ]),
     );
@@ -139,6 +140,86 @@ describe("reading a drawer's warning events", () => {
 });
 
 describe("waiting on a restart", () => {
+  it("stops waiting and reports an associated sentinel with no ready pod", async () => {
+    vi.useFakeTimers();
+    const cache = named("cache");
+    const check = () =>
+      replicasSentinelsMiss(
+        cache,
+        nodesOf(cache, pods(), pvcs()),
+        async () => [named("cache-sentinel")],
+        async () => [],
+      );
+    const result = expect(
+      until("sentinels", async () => (await check()).length === 0),
+    ).rejects.toThrow(/No ready pod of sentinel cache-sentinel/);
+    await vi.advanceTimersByTimeAsync(3_000);
+    await result;
+  });
+
+  it("allows a replication without a configured sentinel", async () => {
+    const cache = named("cache");
+    await expect(
+      replicasSentinelsMiss(
+        cache,
+        nodesOf(cache, pods(), pvcs()),
+        async () => [],
+        async () => [],
+      ),
+    ).resolves.toEqual([]);
+  });
+
+  it("treats a null Sentinel list as empty without reading any Sentinel pods", async () => {
+    const cache = named("cache");
+    const namespaces: string[] = [];
+    await expect(
+      replicasSentinelsMiss(
+        cache,
+        nodesOf(cache, pods(), pvcs()),
+        async (namespace) => {
+          namespaces.push(namespace);
+          return null;
+        },
+        async () => {
+          throw new Error("No Sentinel pod should be read without a Sentinel");
+        },
+      ),
+    ).resolves.toEqual([]);
+    expect(namespaces).toEqual(["redis"]);
+  });
+
+  it("times out on an unsettled set and stops polling", async () => {
+    vi.useFakeTimers();
+    let reads = 0;
+    const outcome = expect(
+      until("cache settling", async () => {
+        reads += 1;
+        return false;
+      }),
+    ).rejects.toThrow(
+      "cache settling did not happen within 10 minutes; the rest was left as it was",
+    );
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 3_000);
+    await outcome;
+    const readsAtTimeout = reads;
+    expect(readsAtTimeout).toBeGreaterThan(1);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(reads).toBe(readsAtTimeout);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("refuses the individual check when its sentinel has no ready pod", async () => {
+    const cache = named("cache");
+    await expect(
+      replicasSentinelsMiss(
+        cache,
+        nodesOf(cache, pods(), pvcs()),
+        async () => [named("cache-sentinel")],
+        async () => [],
+      ),
+    ).rejects.toThrow(/master was not restarted/);
+  });
   it("polls again after a check that never answers, instead of waiting on it", async () => {
     vi.useFakeTimers();
     let calls = 0;

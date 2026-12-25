@@ -56,3 +56,5 @@ export function describeOutcome(verb: string, done: number, failed: string[]): s
 
   return failed.length === 0 ? what : `${what} Failed: ${failed.join(", ")}.`;
 }
+
+export { failureOf } from "./bulk-failure.generated";
