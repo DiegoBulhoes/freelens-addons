@@ -62,7 +62,8 @@ flowchart TD
 
 | Page | Shows |
 |------|-------|
-| Overview | Cards per state, and what needs attention, worst first: clusters, replicas, certificates, volumes, schedules, poolers |
+| Overview | Cards per state, and what needs attention, worst first: clusters, replicas, certificates, volumes, schedules, poolers; then every cluster in one table that opens its metrics |
+| Metrics | Per database and instance: current CPU, memory, disk, connections and lag, then a chart per metric with one line per container, from Prometheus or, without it, sampled while the page is open |
 | Clusters | State, instances, version, primary, worst replica lag, backup state and last backup |
 | Cluster drawer | Status and connection URLs, instances and slots, health, logs, backups, schedules, poolers |
 | Backups | State, error when it failed, method, duration and age |

@@ -47,7 +47,8 @@ role and a banner says why. What could not be read shows as unknown, never as do
 
 | Page | Shows |
 |------|-------|
-| Overview | Cards per state, and what needs attention, worst first, each with its cause |
+| Overview | Cards per state, and what needs attention, worst first, each with its cause; then every cluster in one table that opens its metrics |
+| Metrics | Per database and instance: current CPU, memory, disk, connections and lag, then a chart per metric with one line per container, from Prometheus or, without it, sampled while the page is open |
 | Clusters | State and cause, ready members, primary, TLS and its issuer, version |
 | Cluster drawer | Status and connection URL, each member's role, node, volume and cause, users, recent warnings, commands to copy |
 

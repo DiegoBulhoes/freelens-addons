@@ -15,8 +15,13 @@ on its own.
 | Redis | Redis setups that need attention, and which pod is master | Yes | [redis.md](docs/extensions/redis.md) |
 | OpenTelemetry | Workloads running without their agent, and crashing collectors | Restart | [opentelemetry.md](docs/extensions/opentelemetry.md) |
 | Prometheus | Monitors and rules nothing scrapes, and node and pod usage | No | [prometheus.md](docs/extensions/prometheus.md) |
+| SSH Connect | Clusters whose kubeconfig is on another machine, opened over SSH | No | [ssh-connect.md](docs/extensions/ssh-connect.md) |
 
-Tested versions: [distribution.md](docs/general/distribution.md#compatibility).
+## Tested Freelens versions
+
+The local smoke tests passed on **Freelens 2.0.0** and **2.1.0**. CI is configured to test
+the pinned version (2.0.0) and the latest stable release on each build.
+See [Compatibility](docs/general/distribution.md#compatibility) for the test scope.
 
 ## Installing
 

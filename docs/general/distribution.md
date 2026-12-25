@@ -19,11 +19,23 @@ registry.
 
 ## Compatibility
 
-Tested on the versions the dev cluster installs and the e2e suites drive.
+The extension manifests declare `engines.freelens: ^2.0.0`, allowing installation on stable
+Freelens 2.x releases. This range does not establish runtime compatibility. Tarballs up to 0.6.0
+are for Freelens 1.10.
+
+| Freelens host | Validation |
+|---------------|------------|
+| 2.0.0 | Local `make e2e` smoke passed |
+| 2.1.0 | Local `make e2e` smoke passed |
+
+The smoke covers the selected page-rendering and Collector-to-monitor suites, plus SSH Connect's
+catalog registration. It does not establish compatibility for every feature. Each CI build tests the pinned host and the latest official stable release. The table records local runs.
+See [testing](testing.md#local-smoke-on-both-supported-hosts) for the commands and scope.
+
+The other versions below are those the dev cluster installs and the E2E suites drive.
 
 | Component | Tested | Note |
 |-----------|--------|------|
-| Freelens | 2.0.0 | `engines.freelens: ^2.0.0`: any 2.x loads it. Tarballs up to 0.6.0 are for 1.10 |
 | Kubernetes | k3s v1.36.4 | |
 | ArgoCD | v3.5.2 | |
 | Argo CD Image Updater | v1.3.0 | Needs v1.0 or later (the `ImageUpdater` CRD) |
@@ -51,7 +63,15 @@ docker compose -f dev/docker-compose.yml --project-directory . \
 
 ## Installing a release
 
-1. Download the `.tgz` and `SHA256SUMS`; check with `sha256sum -c SHA256SUMS`.
+1. Download the `.tgz` and `SHA256SUMS` into the same directory. Set `file` to the downloaded
+   filename and check only its entry:
+
+   ```bash
+   file='freelens-addons-argocd-<version>.tgz'
+   awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum -c
+   ```
+
+   The check fails if the file differs or has no entry in the manifest.
 2. In Freelens, open File > Extensions (`Ctrl+Shift+E`, `Cmd+Shift+E` on macOS).
 3. Give it the file path or the release asset's URL and press Install, or drag the file there.
 4. It is listed as Disabled: [enable it](#enabling-an-extension).

@@ -42,7 +42,8 @@ The group appears only where one of the operator's CRDs exists.
 
 | Page | Shows |
 |------|-------|
-| Overview | Counts by kind and state, what needs attention, and the replications no sentinel watches |
+| Overview | Counts by kind and state, what needs attention, and the replications no sentinel watches; then every Redis object in one table that opens its metrics |
+| Metrics | Per database and instance: current CPU, memory, disk, connections and lag, then a chart per metric with one line per container, from Prometheus or, without it, sampled while the page is open |
 | Lists | State and cause, ready pods, master, sentinels, TLS issuer, image tag |
 | Drawer | State, master, quorum, connection URLs without the password, each pod with its role and cause, recent warnings |
 

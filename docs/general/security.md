@@ -49,7 +49,7 @@ pnpm runs a dependency's install scripts only when `allowBuilds` sets it to `tru
 | What | How |
 |------|-----|
 | Container and scanner images | `sha256` digest |
-| Freelens `.deb` | `sha256sum -c` against a committed checksum; bump `FREELENS_SHA256` with `FREELENS_VERSION` |
+| Freelens `.deb` | `sha256sum -c` against a committed checksum; bump `FREELENS_SHA256` with `FREELENS_VERSION` for stable hosts. The latest stable smoke checks against the official release asset digest resolved for that run |
 | pnpm | `packageManager` with corepack's integrity hash |
 | GitHub Actions | Commit SHA; only `actions/checkout` and `actions/setup-node`, with `persist-credentials: false` |
 | Node | Copied from the official image; no downloaded script is piped into a shell |
@@ -121,6 +121,14 @@ flowchart TD
 Enable the versioned pre-commit hook once per clone with `git config --local core.hooksPath .githooks`.
 Each commit scans staged changes with the pinned Gitleaks container. A finding or scanner failure
 stops the commit. Docker must be running. CI also checks the fetched history.
+
+The hook also refuses personal data in the staged lines:
+
+| File | Holds |
+|------|-------|
+| `.gitleaks.toml` | Secret rules, also run by CI on the whole history |
+| `.gitleaks-personal.toml` | Home directories, private addresses, MACs, cloud accounts and personal emails; staged lines only |
+| `.git/info/private-words` | Optional, one per line: names no commit may carry. It stays on your machine |
 
 ```bash
 make check                       # CI's first jobs, the dependency gate first

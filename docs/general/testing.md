@@ -12,6 +12,7 @@ description: "Unit tests on real cluster objects, the end-to-end suite, fixtures
 - [Unit tests](#unit-tests)
 - [End-to-end](#end-to-end)
 - [Real writes](#real-writes)
+- [Local smoke on both supported hosts](#local-smoke-on-both-supported-hosts)
 - [In CI](#in-ci)
 - [Fixtures](#fixtures)
 - [Rules](#rules)
@@ -27,7 +28,7 @@ flowchart LR
 ```
 
 Unit tests run in `make check`; the other two need a running Freelens and the dev k3s. CI runs all
-three.
+three. The SSH Connect catalog registration suite runs in Docker without a Freelens window or k3s.
 
 ## Commands
 
@@ -35,9 +36,12 @@ The cluster commands are in [development](development.md#commands).
 
 | Command | Runs |
 |---------|------|
+| `make check CHECK=ci` | Workflow YAML, shell syntax, matrix and E2E suite selection without starting k3s or Freelens |
 | `make check` | Unit tests with coverage, among CI's first jobs |
 | `make e2e` | Every package's suites, one package at a time; a failure does not stop the next |
 | `make e2e PACKAGE=cnpg` | One package's suites; `make cluster PACKAGE=cnpg` gives it the cluster its CI leg has |
+| `make e2e PACKAGE=ssh-connect` | The catalog registration lifecycle in Docker |
+| `make e2e PACKAGE=ssh-connect SSH_CONNECT_REAL_LAB=1` | A real SSH server in front of the running dev k3s, driven through Freelens' own window; it removes its keys, scope and containers |
 | `make e2e PACKAGE=cnpg FILES=clusters/` | Only the files whose path matches: a file (`layout`) or a folder |
 | `make e2e-writes [PACKAGE=cnpg]` | Real writes; a package without any is skipped |
 
@@ -86,28 +90,67 @@ flowchart LR
 Each extension's page lists its writes; Trivy and Prometheus have none. CloudNativePG's
 volume-snapshot backups have unit tests only: the dev k3s has no VolumeSnapshotClass.
 
+## Local smoke on both supported hosts
+
+Use one dev k3s and Freelens window exclusively for the sequence. Start with the
+full seed, including Trivy's completed reports. Run the two hosts in order so
+that the suites share the same seed and each starts with a fresh Freelens
+container. Leave `PACKAGE` unset.
+
+```sh
+make cluster WAIT_FOR_TRIVY=1
+make e2e FREELENS_VERSION=2.0.0 \
+  FREELENS_SHA256=fb8353131b2d6f0717fe4c397254993a2b8a980ffec2d41628e29240acf97fd5 \
+  FILES="pages-render collector-monitor"
+make e2e FREELENS_VERSION=2.1.0 \
+  FREELENS_SHA256=821b32bb18eccd06a4b5a3a7f5d503e3ef4bd17e4b41e82317e5379efbac0baf \
+  FILES="pages-render collector-monitor"
+```
+
+The cert-manager sample needs about 18 minutes from issuance to reach the
+renewal failure state. Keep a separate log for each host and record any seed
+failure alongside the results. The [development cluster guide](../../dev/cluster/README.md) describes
+the states created after applying manifests. For these suites, CNPG needs
+`reports-db` hibernated, `orders-replica-db` streaming, and replay paused on
+`orders-db-3`. MongoDB needs the staged `ledger-rs` and `upgrade-rs` rollouts.
+`make e2e` refreshes the Prometheus rejection Events before each run.
+
+The local smoke in #28 passed on both Freelens 2.0.0 and 2.1.0 using these
+`make e2e` selections. The suites cover page rendering and Collector-to-monitor
+navigation; SSH Connect checks catalog registration in the test process. Earlier
+attempts failed before the successful reruns. These results describe local runs,
+not GitHub Actions runs.
+
 ## In CI
 
 One workflow, `.github/workflows/ci.yaml`, on pull requests to `main`, by hand, and from the release,
 which runs it on its version commit before it tags ([distribution](distribution.md#cutting-a-release)).
-A pull request that changes only Markdown or `.github/` starts no run. Each job runs only if the
-one before passed. A new push to a pull request cancels its older run.
+Workflow-only pull requests run the same CI as code changes. Markdown-only pull requests are skipped.
+A new push to a pull request cancels its older run.
+The jobs below are configured in the workflow; their configuration alone does not confirm a remote run.
 
 ```mermaid
 flowchart LR
   L["1. Dependencies and lint"] --> T["2. Typecheck"] --> U["3. Unit tests"] --> B["4. Build"]
   B --> S["5. Secrets and Dockerfiles"] --> I["6. Freelens image"]
   I --> E["7. End-to-end<br/>one runner and k3s per extension"]
-  E --> X["8. Smoke<br/>every extension, full seed"]
+  E --> X["8. Freelens 2.0.0 smoke<br/>every extension, full seed"]
+  E --> Y["9. Latest stable Freelens smoke<br/>every extension, full seed"]
 ```
 
 - **1 to 6:** checks, unit tests, build, scans and the Freelens image.
 - **7:** one leg per extension: `make cluster`, `make e2e` and `make e2e-writes` with its `PACKAGE`.
+  The SSH Connect leg runs the catalog registration suite without starting k3s or Freelens.
   A failing leg does not cancel the others.
-- **8:** every `pages-render` suite in one window on the full seed, as someone who installs them all.
+- **8 and 9:** each host opens every extension's sidebar pages on the full seed. The
+  `pages-render` suites check rendered content and renderer errors. The SSH Connect smoke result
+  covers catalog registration in the test process. Each CI build tests the pinned host and resolves the latest stable host from the official
+  GitHub release. The second job verifies the Linux amd64 package against the release asset's
+  SHA-256 digest and records the exact version and each extension's result.
 
-`scripts/checks/e2e-legs.sh` fails unless the legs, `packages/` and the `NEEDS` map in
-`dev/cluster/cluster.sh` name the same extensions.
+`scripts/checks/e2e-legs.sh` checks the workflow YAML and shell syntax, the suite commands, and
+whether the matrix, `packages/` and the `NEEDS` map in `dev/cluster/cluster.sh` list the same
+extensions. It requires the write script, configuration and tests for each writable extension.
 
 `dev/act/run.sh` runs the workflow through [act](https://github.com/nektos/act) on a copy of the tree,
 as another compose project, so the dev setup keeps running.
@@ -116,8 +159,11 @@ as another compose project, so the dev setup keeps running.
 |----------|--------|
 | `JOB=lint` | One job |
 | `JOB=e2e LEG=cnpg` | One leg; legs run one at a time, each from a clean setup |
-| `JOB=smoke` | The smoke run |
+| `JOB=smoke` | The Freelens 2.0.0 smoke |
+| `JOB=smoke-latest` | The latest stable Freelens smoke |
 | `KEEP=1` | Leaves the last cluster and Freelens up |
+
+Run one local `act` job at a time. The wrapper uses a fixed local workspace, project and port set.
 
 ## Fixtures
 
@@ -133,7 +179,7 @@ dev/cluster/cluster.sh fixtures argocd   # one
 | Trivy namespaces | Only those in `TRIVY_NAMESPACES` in `export.sh`; a new Trivy case's namespace goes there |
 | Prometheus | Also what each Prometheus API answers, and each TargetAllocator's job names |
 
-The sanitiser removes what identifies the host (IPs, UUIDs, the domains in
+The sanitiser removes what identifies the host (IPs, MAC addresses, hostnames, UUIDs, the domains in
 `FIXTURE_REDACT_DOMAINS`), credentials and Secret data, and bulk such as `managedFields`. The full
 list is `sanitise.py`.
 

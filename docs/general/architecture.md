@@ -13,6 +13,7 @@ is also the install.
 
 - [The workbench](#the-workbench)
 - [From source to a loaded extension](#from-source-to-a-loaded-extension)
+- [Shared renderer code](#shared-renderer-code)
 - [What a build must produce](#what-a-build-must-produce)
 
 ## The workbench
@@ -45,6 +46,12 @@ flowchart LR
 
 Each extension's `vite.config.ts` re-exports `build/vite/extension-config.ts`. Nothing from npm is
 bundled: the host provides React, MobX and the API ([security](security.md#vulnerabilities)).
+
+## Shared renderer code
+
+`build/renderer/` holds the components and hooks several extensions use. `modules.json` lists which
+extension gets each file, and `scripts/generate-renderer.mjs` writes it there as `*.generated.ts(x)`
+with that extension's CSS prefix. The copies are git-ignored: edit the source.
 
 ## What a build must produce
 
