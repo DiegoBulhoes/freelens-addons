@@ -90,9 +90,11 @@ it("opens legacy-store from Overview and switches to cache with a one-hour range
 
     const database = await openMetricsMenu(session, frame, "Database");
     await chooseMetricsOption(session, frame, database, "cache", "database");
-    await waitFor("cache charts with the one-hour range retained", () =>
-      session.evaluate<boolean>(
-        `(() => {
+    await waitFor(
+      "cache charts with the one-hour range retained",
+      () =>
+        session.evaluate<boolean>(
+          `(() => {
           const panel = document.querySelector('${chart}');
           return Boolean(
             panel?.querySelector('input[name="metrics-database"]')?.value.endsWith("/cache") &&
@@ -101,8 +103,10 @@ it("opens legacy-store from Overview and switches to cache with a one-hour range
             [...panel.querySelectorAll("[data-metric] [data-samples] canvas")].some((mark) => mark.getBoundingClientRect().width > 0)
           );
         })()`,
-        frame,
-      ),
+          frame,
+        ),
+      // Without Prometheus a chart is drawn from its third local sample, 60 s after the switch.
+      90_000,
     );
     await captureMetrics(session, "redis-cache-one-hour-after-legacy-store");
 
