@@ -40,6 +40,7 @@ The cluster commands are in [development](development.md#commands).
 | `make check` | Unit tests with coverage, among CI's first jobs |
 | `make e2e` | Every package's suites, one package at a time; a failure does not stop the next |
 | `make e2e PACKAGE=cnpg` | One package's suites; `make cluster PACKAGE=cnpg` gives it the cluster its CI leg has |
+| `make e2e PACKAGE=cluster-groups` | The catalog in Freelens' own window; it needs a cluster with nothing installed |
 | `make e2e PACKAGE=ssh-connect` | The catalog registration lifecycle in Docker |
 | `make e2e PACKAGE=ssh-connect SSH_CONNECT_REAL_LAB=1` | A real SSH server in front of the running dev k3s, driven through Freelens' own window; it removes its keys, scope and containers |
 | `make e2e PACKAGE=cnpg FILES=clusters/` | Only the files whose path matches: a file (`layout`) or a folder |

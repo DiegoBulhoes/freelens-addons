@@ -1,0 +1,1073 @@
+/*
+ * The design standard. Edit it here and run the skill's scripts/copy-design-standard.sh; never edit a copy.
+ *
+ * - Colours come from the host's theme; the one literal is a pressed filter's white.
+ * - Content sits on --sidebarBackground: --layoutBackground equals it in the light theme.
+ * - Every component that can be a <button> resets `text-align: center`.
+ */
+
+.ClusterGroups {
+  --cluster-groups-gap-xs: calc(var(--unit, 8px) * 0.5);
+  --cluster-groups-gap-sm: var(--unit, 8px);
+  --cluster-groups-gap-md: calc(var(--unit, 8px) * 2);
+  --cluster-groups-gap-lg: calc(var(--unit, 8px) * 3);
+
+  --cluster-groups-small: var(--font-size-small, 12px);
+  --cluster-groups-radius: var(--border-radius, 3px);
+  --cluster-groups-line: var(--borderFaintColor, rgba(127, 127, 127, 0.25));
+  --cluster-groups-line-strong: var(--borderColor, rgba(127, 127, 127, 0.5));
+  --cluster-groups-surface: var(--sidebarBackground, rgba(127, 127, 127, 0.15));
+  --cluster-groups-surface-hover: var(--sidebarItemHoverBackground, rgba(127, 127, 127, 0.25));
+
+  --cluster-groups-tone-critical: var(--colorError);
+  --cluster-groups-tone-warning: var(--colorWarning);
+  --cluster-groups-tone-ok: var(--colorSuccess);
+  --cluster-groups-tone-info: var(--colorInfo);
+
+  color: var(--textColorPrimary);
+}
+
+.ClusterGroups :is(button, a, input):focus-visible {
+  outline: 2px solid var(--colorInfo);
+  outline-offset: 1px;
+}
+
+/* The host's ConfirmDialog is white in every theme; ours follows the theme. */
+.ConfirmDialog:has(.ClusterGroups-dialog) > .dialog-content {
+  border: 1px solid var(--borderColor);
+  background-color: var(--contentColor);
+  color: var(--textColorPrimary);
+}
+
+.ConfirmDialog:has(.ClusterGroups-dialog) .confirm-buttons {
+  background: var(--layoutBackground);
+}
+
+/* One text colour in our dialogs; the two root classes outrank the host's control rules. */
+.ClusterGroups.ClusterGroups-dialog,
+.ClusterGroups.ClusterGroups-dialog
+  :is(
+    .ClusterGroups-muted,
+    .ClusterGroups-hint,
+    .ClusterGroups-filter:not([aria-pressed="true"]),
+    .Checkbox,
+    .Checkbox label,
+    .Input,
+    .Input label,
+    input
+  ) {
+  color: inherit;
+}
+
+/* ─── Page ──────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-page {
+  height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: var(--cluster-groups-gap-lg);
+  display: grid;
+  grid-auto-rows: min-content;
+  gap: var(--cluster-groups-gap-lg);
+  min-width: 0;
+}
+
+/* Laid out as the host's `.ItemListLayout`. */
+.ClusterGroups-page--list {
+  padding: 0;
+  gap: 0;
+  background: var(--contentColor);
+}
+
+.ClusterGroups-page--list > .ClusterGroups-page__head {
+  padding: var(--cluster-groups-gap-md);
+}
+
+.ClusterGroups-page--list > .ClusterGroups-filters {
+  padding: 0 var(--cluster-groups-gap-md) var(--cluster-groups-gap-md);
+}
+
+.ClusterGroups-page--list > .ClusterGroups-section > .ClusterGroups-section__note {
+  padding: 0 var(--cluster-groups-gap-md) var(--cluster-groups-gap-md);
+}
+
+.ClusterGroups-page__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cluster-groups-gap-md);
+  flex-wrap: wrap;
+}
+
+.ClusterGroups-page__head > :first-child {
+  flex: 1 1 20em;
+  min-width: 0;
+}
+
+.ClusterGroups-page__headline {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cluster-groups-gap-sm);
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: calc(var(--unit, 8px) * 3);
+  font-weight: var(--font-weight-normal, 400);
+  line-height: 1.25;
+}
+
+.ClusterGroups-page__subline {
+  margin: var(--cluster-groups-gap-xs) 0 0;
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups-page__count {
+  font-size: var(--font-size-small, 12px);
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups-page__subline--alarm {
+  color: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-page__actions {
+  display: grid;
+  justify-items: end;
+  gap: var(--cluster-groups-gap-xs);
+  max-width: 28em;
+  text-align: right;
+}
+
+/* ─── Section ───────────────────────────────────────────────────────────── */
+
+.ClusterGroups-section {
+  display: grid;
+  gap: var(--cluster-groups-gap-sm);
+  min-width: 0;
+}
+
+.ClusterGroups-section__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--cluster-groups-gap-sm);
+  flex-wrap: wrap;
+}
+
+.ClusterGroups-section__bar > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+
+.ClusterGroups-section__title {
+  margin: 0;
+  font-size: var(--font-size-big, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.ClusterGroups-section__note {
+  margin: 0;
+  color: var(--textColorSecondary);
+}
+
+/* ─── Cards ─────────────────────────────────────────────────────────────── */
+
+/* auto-fill, not auto-fit: a card keeps its width however few there are. */
+.ClusterGroups-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--cluster-groups-gap-sm);
+}
+
+.ClusterGroups-card {
+  display: grid;
+  align-content: start;
+  gap: var(--cluster-groups-gap-xs);
+  padding: var(--cluster-groups-gap-md);
+  border: 1px solid var(--cluster-groups-line);
+  border-radius: var(--cluster-groups-radius);
+  background: var(--cluster-groups-surface);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.ClusterGroups-card {
+  cursor: pointer;
+}
+
+button.ClusterGroups-card:hover {
+  background: var(--cluster-groups-surface-hover);
+  border-color: var(--cluster-groups-line-strong);
+}
+
+.ClusterGroups-card__value {
+  font-size: calc(var(--unit, 8px) * 3.5);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ClusterGroups-card__label {
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups-card--critical .ClusterGroups-card__value {
+  color: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-card--warning .ClusterGroups-card__value {
+  color: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-card--info .ClusterGroups-card__value {
+  color: var(--cluster-groups-tone-info);
+}
+
+.ClusterGroups-card--ok .ClusterGroups-card__value {
+  color: var(--cluster-groups-tone-ok);
+}
+
+/* ─── Rows ──────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-list {
+  display: grid;
+  gap: var(--cluster-groups-gap-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ClusterGroups-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cluster-groups-gap-md);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--cluster-groups-gap-sm) var(--cluster-groups-gap-md);
+  border: 1px solid var(--cluster-groups-line);
+  border-left: 3px solid var(--cluster-groups-line);
+  border-radius: var(--cluster-groups-radius);
+  background: var(--cluster-groups-surface);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.ClusterGroups-row {
+  cursor: pointer;
+}
+
+button.ClusterGroups-row:hover,
+.ClusterGroups-row:has(> button.ClusterGroups-row__main:hover) {
+  background: var(--cluster-groups-surface-hover);
+}
+
+.ClusterGroups-row--critical {
+  border-left-color: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-row--warning {
+  border-left-color: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-row--info {
+  border-left-color: var(--cluster-groups-tone-info);
+}
+
+.ClusterGroups-row--ok {
+  border-left-color: var(--cluster-groups-tone-ok);
+}
+
+.ClusterGroups-row__state {
+  flex: 0 0 9em;
+  font-size: var(--cluster-groups-small);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--textColorSecondary);
+  overflow-wrap: anywhere;
+}
+
+.ClusterGroups-row--critical .ClusterGroups-row__state {
+  color: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-row--warning .ClusterGroups-row__state {
+  color: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-row--info .ClusterGroups-row__state {
+  color: var(--cluster-groups-tone-info);
+}
+
+.ClusterGroups-row--ok .ClusterGroups-row__state {
+  color: var(--cluster-groups-tone-ok);
+}
+
+.ClusterGroups-row__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+button.ClusterGroups-row__main {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ClusterGroups-row__name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cluster-groups-gap-xs) var(--cluster-groups-gap-sm);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ClusterGroups-row__meta {
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups-row__reason {
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+  overflow-wrap: anywhere;
+}
+
+.ClusterGroups-row__aside {
+  flex: none;
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ClusterGroups-row__actions {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: var(--cluster-groups-gap-xs);
+}
+
+/* A value to copy beside its button: the value wraps anywhere, so the button stays in view. */
+.ClusterGroups-copyable {
+  display: flex;
+  align-items: center;
+  gap: var(--cluster-groups-gap-sm);
+}
+
+.ClusterGroups-copyable > code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Boxes ─────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-box {
+  display: grid;
+  gap: var(--cluster-groups-gap-xs);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--cluster-groups-gap-sm) var(--cluster-groups-gap-md);
+  border: 1px solid var(--cluster-groups-line);
+  border-left: 3px solid var(--cluster-groups-line);
+  border-radius: var(--cluster-groups-radius);
+  background: var(--cluster-groups-surface);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.ClusterGroups-box {
+  cursor: pointer;
+}
+
+button.ClusterGroups-box:hover {
+  background: var(--cluster-groups-surface-hover);
+}
+
+.ClusterGroups-box--critical {
+  border-left-color: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-box--warning {
+  border-left-color: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-box--info {
+  border-left-color: var(--cluster-groups-tone-info);
+}
+
+.ClusterGroups-box--ok {
+  border-left-color: var(--cluster-groups-tone-ok);
+}
+
+.ClusterGroups-box__head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: var(--cluster-groups-gap-sm);
+  width: 100%;
+}
+
+button.ClusterGroups-box__head {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ClusterGroups-box__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cluster-groups-gap-xs) var(--cluster-groups-gap-sm);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ClusterGroups-box__meta {
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups-box__count {
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ClusterGroups-box__reason {
+  margin: 0;
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+  overflow-wrap: anywhere;
+}
+
+/* ─── Chips ─────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cluster-groups-gap-xs);
+}
+
+/* On the surface grey, so it takes the page's colour to stand out. */
+.ClusterGroups-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--cluster-groups-gap-xs);
+  padding: 1px var(--cluster-groups-gap-sm);
+  border: 1px solid transparent;
+  border-radius: var(--cluster-groups-radius);
+  background: var(--contentColor, rgba(127, 127, 127, 0.1));
+  font: inherit;
+  font-size: var(--cluster-groups-small);
+  color: inherit;
+  text-align: left;
+}
+
+button.ClusterGroups-chip {
+  color: var(--colorInfo);
+  cursor: pointer;
+}
+
+button.ClusterGroups-chip:hover {
+  border-color: var(--colorInfo);
+}
+
+.ClusterGroups-chip__meta {
+  color: var(--textColorSecondary);
+}
+
+/* ─── Tags ──────────────────────────────────────────────────────────────── */
+
+/* Toned through `color`, so a domain class that sets it tones the tag too. */
+.ClusterGroups-tag {
+  display: inline-block;
+  padding: 0 var(--cluster-groups-gap-xs);
+  border: 1px solid currentColor;
+  border-radius: var(--cluster-groups-radius);
+  font-size: var(--cluster-groups-small);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.ClusterGroups-tag--critical {
+  color: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-tag--warning {
+  color: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-tag--info {
+  color: var(--cluster-groups-tone-info);
+}
+
+.ClusterGroups-tag--ok {
+  color: var(--cluster-groups-tone-ok);
+}
+
+.ClusterGroups-tag--neutral {
+  color: var(--textColorSecondary);
+}
+
+/* ─── Tables ────────────────────────────────────────────────────────────── */
+
+/* Value for value as the host's lists (Freelens 1.10.3 `.ItemListLayout`, `.TableCell`). */
+.ClusterGroups-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--contentColor);
+}
+
+.ClusterGroups-table th {
+  box-sizing: border-box;
+  height: 33px;
+  padding: var(--cluster-groups-gap-sm);
+  border-top: 1px solid var(--borderFaintColor);
+  border-bottom: 1px solid var(--borderFaintColor);
+  background: var(--tableHeaderBackground);
+  font-weight: var(--font-weight-normal, 400);
+  line-height: 1.1;
+  text-align: left;
+  color: var(--tableHeaderColor, var(--textColorPrimary));
+  white-space: nowrap;
+}
+
+.ClusterGroups-table th:first-child,
+.ClusterGroups-table td:first-child {
+  padding-left: var(--cluster-groups-gap-md);
+}
+
+/* 33px: the pitch at which the host's virtual list places its rows. */
+.ClusterGroups-table td {
+  box-sizing: border-box;
+  height: 33px;
+  /* No vertical padding, so a 23px ⋮ or a tag fits. */
+  padding: 0 var(--cluster-groups-gap-sm);
+  line-height: 1.1;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.ClusterGroups-table__number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every column that must not break needs __shrink, or this one squeezes it to a letter per line. */
+.ClusterGroups-table__fill {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ClusterGroups-table__shrink {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.ClusterGroups-table__actions {
+  width: 1%;
+  line-height: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* The first cell of a selectable row, holding the host's own Checkbox, as its lists do. */
+.ClusterGroups-table__check {
+  width: 1%;
+  padding-right: 0;
+  line-height: 0;
+}
+
+/* Keep the host's native input keyboard-accessible behind its visual check icon. */
+.ClusterGroups-table__check .Checkbox input[type="checkbox"] {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.ClusterGroups-table__check .Checkbox input:focus-visible + .check-icon {
+  outline: 2px solid var(--colorInfo);
+  outline-offset: 2px;
+}
+
+.ClusterGroups-table__row--selected td {
+  background: var(--tableBgcSelected, var(--cluster-groups-surface-hover));
+}
+
+.ClusterGroups-table__row--clickable {
+  cursor: pointer;
+}
+
+.ClusterGroups-table__row--clickable:hover td {
+  background: var(--tableBgcSelected, var(--cluster-groups-surface-hover));
+}
+
+.ClusterGroups-table th[aria-sort] > .ClusterGroups-sort {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ClusterGroups-table th[aria-sort="ascending"] > .ClusterGroups-sort::after {
+  content: " ▲";
+}
+
+.ClusterGroups-table th[aria-sort="descending"] > .ClusterGroups-sort::after {
+  content: " ▼";
+}
+
+/* ─── Facts ─────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--cluster-groups-gap-xs) var(--cluster-groups-gap-md);
+  margin: 0;
+  padding: var(--cluster-groups-gap-sm) var(--cluster-groups-gap-md);
+  border: 1px solid var(--cluster-groups-line);
+  border-radius: var(--cluster-groups-radius);
+  background: var(--cluster-groups-surface);
+}
+
+.ClusterGroups-facts dt {
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Banner ────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-banner {
+  display: grid;
+  gap: var(--cluster-groups-gap-xs);
+  padding: var(--cluster-groups-gap-sm) var(--cluster-groups-gap-md);
+  border: 1px solid var(--cluster-groups-tone-warning);
+  border-radius: var(--cluster-groups-radius);
+  background: var(--cluster-groups-surface);
+}
+
+.ClusterGroups-banner__title {
+  display: flex;
+  align-items: center;
+  gap: var(--cluster-groups-gap-sm);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-banner__body {
+  overflow-wrap: anywhere;
+}
+
+.ClusterGroups-banner--critical {
+  border-color: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-banner--critical .ClusterGroups-banner__title {
+  color: var(--cluster-groups-tone-critical);
+}
+
+/* ─── Controls ──────────────────────────────────────────────────────────── */
+
+.ClusterGroups-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cluster-groups-gap-xs);
+}
+
+.ClusterGroups-filter {
+  padding: 2px var(--cluster-groups-gap-sm);
+  border: 1px solid var(--cluster-groups-line);
+  border-radius: var(--cluster-groups-radius);
+  background: transparent;
+  font: inherit;
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ClusterGroups-filter:hover {
+  border-color: var(--cluster-groups-line-strong);
+  color: var(--textColorPrimary);
+}
+
+.ClusterGroups-filter[aria-pressed="true"] {
+  border-color: var(--colorInfo);
+  background: var(--colorInfo);
+  color: #fff;
+}
+
+.ClusterGroups-filter__count {
+  margin-left: var(--cluster-groups-gap-xs);
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.ClusterGroups-button {
+  padding: var(--cluster-groups-gap-xs) var(--cluster-groups-gap-md);
+  border: 1px solid var(--cluster-groups-line-strong);
+  border-radius: var(--cluster-groups-radius);
+  background: var(--cluster-groups-surface);
+  font: inherit;
+  color: var(--textColorPrimary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ClusterGroups-button:hover:not(:disabled) {
+  background: var(--cluster-groups-surface-hover);
+}
+
+.ClusterGroups-button--primary {
+  border-color: var(--colorInfo);
+}
+
+.ClusterGroups-button--caution {
+  border-color: var(--cluster-groups-tone-warning);
+  color: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-button:disabled {
+  border-color: var(--cluster-groups-line);
+  color: var(--textColorSecondary);
+  cursor: not-allowed;
+}
+
+.ClusterGroups-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cluster-groups-gap-xs);
+  flex-wrap: wrap;
+}
+
+.ClusterGroups-icon-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--textColorSecondary);
+  cursor: pointer;
+}
+
+.ClusterGroups-icon-button:hover {
+  color: var(--textColorPrimary);
+}
+
+.ClusterGroups-search {
+  min-width: 0;
+  padding: var(--cluster-groups-gap-xs) var(--cluster-groups-gap-sm);
+  border: 1px solid var(--inputControlBorder, var(--cluster-groups-line));
+  border-radius: var(--cluster-groups-radius);
+  background: var(--inputControlBackground, transparent);
+  font: inherit;
+  color: var(--textColorPrimary);
+}
+
+.ClusterGroups-search:hover {
+  border-color: var(--inputControlHoverBorder, var(--cluster-groups-line-strong));
+}
+
+.ClusterGroups-search:focus {
+  outline: none;
+  border-color: var(--colorInfo);
+}
+
+.ClusterGroups-search--wide {
+  flex: 1 1 20rem;
+}
+
+.ClusterGroups-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--colorInfo);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ClusterGroups-link:hover,
+.ClusterGroups a:hover {
+  text-decoration: underline;
+}
+
+.ClusterGroups a {
+  color: var(--colorInfo);
+  text-decoration: none;
+}
+
+/* ─── Picker ────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-picker {
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.ClusterGroups-picker__side {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--cluster-groups-gap-sm);
+  padding: var(--cluster-groups-gap-md);
+  border-right: 1px solid var(--cluster-groups-line);
+  min-height: 0;
+}
+
+.ClusterGroups-picker__list {
+  overflow-y: auto;
+  display: grid;
+  grid-auto-rows: min-content;
+  gap: 1px;
+  min-height: 0;
+}
+
+.ClusterGroups-picker__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name aside" "meta aside";
+  align-items: center;
+  gap: 0 var(--cluster-groups-gap-sm);
+  padding: var(--cluster-groups-gap-sm);
+  border: none;
+  border-left: 2px solid transparent;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ClusterGroups-picker__item:hover {
+  background: var(--cluster-groups-surface-hover);
+}
+
+.ClusterGroups-picker__item--selected {
+  border-left-color: var(--colorInfo);
+  background: var(--cluster-groups-surface);
+}
+
+.ClusterGroups-picker__name {
+  grid-area: name;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ClusterGroups-picker__meta {
+  grid-area: meta;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups-picker__aside {
+  grid-area: aside;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ClusterGroups-picker__detail {
+  overflow-y: auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ClusterGroups-picker__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  margin: 0;
+  padding: var(--cluster-groups-gap-lg);
+  color: var(--textColorSecondary);
+  text-align: center;
+}
+
+/* ─── Status ────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cluster-groups-gap-xs);
+  white-space: nowrap;
+}
+
+.ClusterGroups-status::before {
+  content: "";
+  width: 0.6em;
+  height: 0.6em;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--textColorSecondary);
+}
+
+.ClusterGroups-status--critical::before {
+  background: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-status--warning::before {
+  background: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-status--info::before {
+  background: var(--cluster-groups-tone-info);
+}
+
+.ClusterGroups-status--ok::before {
+  background: var(--cluster-groups-tone-ok);
+}
+
+/* ─── Namespace selector ────────────────────────────────────────────────── */
+
+.ClusterGroups-namespaces {
+  min-width: 16em;
+}
+
+/* ─── Drawer ────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-drawer {
+  display: grid;
+  gap: var(--cluster-groups-gap-lg);
+  min-width: 0;
+  padding-block: var(--cluster-groups-gap-sm);
+}
+
+/* ─── Form ──────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-form {
+  display: grid;
+  gap: var(--cluster-groups-gap-md);
+}
+
+.ClusterGroups-form__field {
+  display: grid;
+  gap: var(--cluster-groups-gap-xs);
+}
+
+/* ─── Selection ─────────────────────────────────────────────────────────── */
+
+.ClusterGroups-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cluster-groups-gap-md);
+  padding: var(--cluster-groups-gap-sm) var(--cluster-groups-gap-md);
+  border-top: 1px solid var(--cluster-groups-line);
+  background: var(--cluster-groups-surface);
+}
+
+.ClusterGroups-selection__what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ClusterGroups-selection__count {
+  color: var(--textColorSecondary);
+}
+
+/* ─── Text ──────────────────────────────────────────────────────────────── */
+
+.ClusterGroups-muted {
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups-hint {
+  font-size: var(--cluster-groups-small);
+  color: var(--textColorSecondary);
+}
+
+.ClusterGroups code,
+.ClusterGroups-mono {
+  font-family: var(--font-monospace, monospace);
+  font-size: var(--cluster-groups-small);
+}
+
+.ClusterGroups-truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ClusterGroups-text--critical {
+  color: var(--cluster-groups-tone-critical);
+}
+
+.ClusterGroups-text--warning {
+  color: var(--cluster-groups-tone-warning);
+}
+
+.ClusterGroups-text--info {
+  color: var(--cluster-groups-tone-info);
+}
+
+.ClusterGroups-text--ok {
+  color: var(--cluster-groups-tone-ok);
+}
+
+/* The box sets the chart's height; the legend flows below, as on the host's resource charts. */
+.ClusterGroups-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--cluster-groups-gap-sm);
+}
+
+.ClusterGroups-chart {
+  align-content: start;
+  min-width: 0;
+}
+
+.ClusterGroups-chart .chart-container {
+  position: relative;
+  height: 200px;
+}
+
+.ClusterGroups-chart .legend {
+  justify-content: center;
+}
+
+.ClusterGroups-chart__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cluster-groups-gap-sm) var(--cluster-groups-gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

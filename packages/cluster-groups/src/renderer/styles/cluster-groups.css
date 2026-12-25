@@ -1,0 +1,58 @@
+/* The host's field already draws its own focus border around the input. */
+.ClusterGroups-form__field input:focus-visible {
+  outline: none;
+}
+
+/* Above the host's list, which pads its own header. */
+.ClusterGroups-bar {
+  padding: var(--cluster-groups-gap-sm) var(--cluster-groups-gap-md);
+}
+
+.ClusterGroups-bar > .ClusterGroups-link {
+  margin-left: auto;
+}
+
+.ClusterGroups-choices {
+  display: grid;
+  gap: var(--cluster-groups-gap-xs);
+  max-height: 20em;
+  overflow-y: auto;
+}
+
+.ClusterGroups-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--unit, 8px);
+}
+
+.ClusterGroups-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.ClusterGroups-filter[aria-pressed="true"] .ClusterGroups-dot {
+  box-shadow: 0 0 0 1px currentColor;
+}
+
+.ClusterGroups-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cluster-groups-gap-sm);
+}
+
+.ClusterGroups-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background-clip: content-box;
+  cursor: pointer;
+}
+
+.ClusterGroups-swatch[aria-pressed="true"] {
+  padding: 2px;
+  border-color: var(--textColorPrimary);
+}

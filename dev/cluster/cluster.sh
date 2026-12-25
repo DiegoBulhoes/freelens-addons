@@ -40,6 +40,7 @@ declare -A NEEDS=(
   [cnpg]="cert-manager cnpg"
   [mongodb]="cert-manager mongodb"
   [redis]="cert-manager redis"
+  [cluster-groups]=""
   [ssh-connect]=""
   [opentelemetry]="cert-manager opentelemetry"
   [prometheus]="cert-manager opentelemetry prometheus"

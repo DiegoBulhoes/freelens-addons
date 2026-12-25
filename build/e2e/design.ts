@@ -13,7 +13,7 @@ const RESOLVE_VARIABLE = `const resolve = (variable) => {
 // Design-standard violations on the open page. Modifiers (`--`) may lack a rule of their own.
 export async function designViolations(
   session: Session,
-  contextId: number,
+  contextId: number | undefined,
   prefix: string,
 ): Promise<string[]> {
   return session.evaluate<string[]>(
@@ -121,7 +121,7 @@ export async function designViolations(
 // The host's ConfirmDialog is white in every theme; ours must take the theme's surface and text.
 export async function dialogColourViolations(
   session: Session,
-  contextId: number,
+  contextId: number | undefined,
   prefix: string,
 ): Promise<string[]> {
   return session.evaluate<string[]>(

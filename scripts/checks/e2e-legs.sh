@@ -19,7 +19,7 @@ for name in "${writes[@]}"; do
   [[ -d "${dir}/e2e/writes" ]] && [[ -n $(find "${dir}/e2e/writes" -type f -name '*.writes.ts' -size +0c -print -quit) ]] ||
     bad "${name} has no write tests"
 done
-for name in prometheus ssh-connect trivy; do
+for name in cluster-groups prometheus ssh-connect trivy; do
   jq -e '.scripts | has("test:e2e-writes") | not' "packages/${name}/package.json" >/dev/null ||
     bad "${name} is read-only"
 done

@@ -285,6 +285,39 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@types/node@24.19.4)(@vitest/coverage-v8@4.1.12)(jsdom@27.4.0(supports-color@7.2.0))(vite@7.3.8(@types/node@24.19.4))
 
+  packages/cluster-groups:
+    devDependencies:
+      '@freelensapp/extensions':
+        specifier: ^2.0.0
+        version: 2.1.0(@types/react@19.3.3)(mobx-react@10.0.4(mobx@7.0.6)(react@19.3.1))(mobx@7.0.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      '@types/react':
+        specifier: ~19.3.0
+        version: 19.3.3
+      '@vitest/coverage-v8':
+        specifier: ^4.1.11
+        version: 4.1.12(vitest@4.1.12)
+      mobx:
+        specifier: ~7.0.6
+        version: 7.0.6
+      mobx-react:
+        specifier: ~10.0.2
+        version: 10.0.4(mobx@7.0.6)(react@19.3.1)
+      react:
+        specifier: ~19.3.1
+        version: 19.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^7.3.8
+        version: 7.3.8(@types/node@24.19.4)
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@24.19.4)(@vitest/coverage-v8@4.1.12)(jsdom@27.4.0(supports-color@7.2.0))(vite@7.3.8(@types/node@24.19.4))
+
   packages/cnpg:
     devDependencies:
       '@freelensapp/extensions':

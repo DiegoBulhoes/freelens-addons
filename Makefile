@@ -75,7 +75,7 @@ e2e: e2e-freelens
 	$(DEV) "$(E2E_RUN) test:e2e $(FILES)"
 endif
 
-ifneq ($(filter prometheus ssh-connect trivy,$(PACKAGE)),)
+ifneq ($(filter cluster-groups prometheus ssh-connect trivy,$(PACKAGE)),)
 e2e-writes:
 	@echo "$(PACKAGE) is read-only"
 else

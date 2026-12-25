@@ -185,7 +185,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [argocd, cert-manager, cnpg, mongodb, opentelemetry, prometheus, redis, ssh-connect, trivy]
+        leg: [argocd, cert-manager, cluster-groups, cnpg, mongodb, opentelemetry, prometheus, redis, ssh-connect, trivy]
     env:
       PACKAGE: ${{ matrix.leg }}
     steps:

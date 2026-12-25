@@ -15,6 +15,7 @@ on its own.
 | Redis | Redis setups that need attention, and which pod is master | Yes | [redis.md](docs/extensions/redis.md) |
 | OpenTelemetry | Workloads running without their agent, and crashing collectors | Restart | [opentelemetry.md](docs/extensions/opentelemetry.md) |
 | Prometheus | Monitors and rules nothing scrapes, and node and pod usage | No | [prometheus.md](docs/extensions/prometheus.md) |
+| Cluster Groups | The catalog's clusters in groups you choose | No | [cluster-groups.md](docs/extensions/cluster-groups.md) |
 | SSH Connect | Clusters whose kubeconfig is on another machine, opened over SSH | No | [ssh-connect.md](docs/extensions/ssh-connect.md) |
 
 ## Tested Freelens versions
