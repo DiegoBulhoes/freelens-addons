@@ -63,7 +63,7 @@ rules:
       - mongodbcommunity/status
       - mongodbcommunity/spec
       - mongodbcommunity/finalizers
-    verbs: ["*"]
+    verbs: [get, list, watch, patch, update]
   # Its cache watches every MCK kind; one it cannot list stops it reconciling anything here.
   - apiGroups: [mongodb.com]
     resources:
@@ -82,10 +82,10 @@ rules:
       - mongodbsearch
       - mongodbsearch/finalizers
       - mongodbsearch/status
-    verbs: ["*"]
+    verbs: [get, list, watch]
   - apiGroups: [ai.mongodb.com]
     resources: [voyageais, voyageais/finalizers, voyageais/status]
-    verbs: ["*"]
+    verbs: [get, list, watch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

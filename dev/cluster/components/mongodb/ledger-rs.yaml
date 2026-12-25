@@ -20,7 +20,17 @@ spec:
   security:
     authentication:
       modes: ["SCRAM"]
-  users: []
+  users:
+    - name: freelens-monitor
+      db: admin
+      passwordSecretRef:
+        name: ledger-monitor-password
+      roles:
+        - name: clusterMonitor
+          db: admin
+        - name: read
+          db: local
+      scramCredentialsSecretName: ledger-monitor-scram
   # Small requests: the whole seed has to fit a CI runner's four CPUs.
   statefulSet:
     spec:
@@ -34,6 +44,21 @@ spec:
               resources: { requests: { cpu: 25m, memory: 50M } }
           containers:
             - name: mongod
+              env:
+                - name: FREELENS_MONGO_MONITOR_USER
+                  value: freelens-monitor
+                - name: FREELENS_MONGO_MONITOR_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: ledger-monitor-password, key: password }
               resources: { requests: { cpu: 25m, memory: 200M } }
             - name: mongodb-agent
               resources: { requests: { cpu: 25m, memory: 100M } }
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ledger-monitor-password
+  namespace: mongodb
+stringData:
+  password: dev-monitor-not-a-secret

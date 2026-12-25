@@ -1,4 +1,4 @@
-# Sample workloads in demo, running as root with no limits, for Trivy to flag.
+# Sample workloads in demo, running as root without CPU limits, for Trivy to flag.
 
 echo "==> Sample workloads"
 namespace demo

@@ -40,6 +40,7 @@ declare -A NEEDS=(
   [cnpg]="cert-manager cnpg"
   [mongodb]="cert-manager mongodb"
   [redis]="cert-manager redis"
+  [ssh-connect]=""
   [opentelemetry]="cert-manager opentelemetry"
   [prometheus]="cert-manager opentelemetry prometheus"
 )
@@ -81,11 +82,30 @@ wait_deploy() { # namespace deployment...
   for deployment in "$@"; do kubectl -n "${ns}" rollout status "deploy/${deployment}" --timeout=300s; done
 }
 
+# Local installs keep the report-dependent rollouts running after Make exits.
+start_trivy_seed() (
+  local log
+  exec 9<"${KUBECONFIG%/*}"
+  if ! flock -n 9; then
+    echo "==> Trivy samples already running in the background"
+    return
+  fi
+  log="$(mktemp "${TMPDIR:-/tmp}/freelens-trivy-seed.XXXXXXXX.log")"
+  (
+    trap '' HUP
+    trap 'status=$?; if (( status )); then echo "Trivy seed failed (exit ${status})"; fi' EXIT
+    source states.sh
+    source settle.sh
+    echo "==> Trivy samples ready"
+  ) </dev/null >>"${log}" 2>&1 &
+  echo "==> Trivy samples running in the background. Log: ${log}"
+)
+
 case "${1:-}" in
   install)
     shift
     if [[ "${1:-}" == --for ]]; then
-      [[ -n "${2:-}" && -n "${NEEDS[$2]:-}" ]] || { echo "no package ${2:-}; one of: ${!NEEDS[*]}" >&2; exit 1; }
+      [[ -n "${2:-}" && -v 'NEEDS[$2]' ]] || { echo "no package ${2:-}; one of: ${!NEEDS[*]}" >&2; exit 1; }
       read -ra names <<< "${NEEDS[$2]}"
     else
       names=("${@:-${COMPONENTS[@]}}")
@@ -95,17 +115,22 @@ case "${1:-}" in
       (
         cd "${HERE}/components/${name}"
         source install.sh
-        if [[ -f states.sh ]]; then source states.sh; fi
+        if [[ "${name}" == trivy && "${WAIT_FOR_TRIVY:-1}" == 0 ]]; then
+          start_trivy_seed
+        elif [[ -f states.sh ]]; then
+          source states.sh
+        fi
       )
     done
     # Last, so what each settle.sh waits for progresses while the other components install.
     for name in "${names[@]}"; do
       (
         cd "${HERE}/components/${name}"
+        if [[ "${name}" == trivy && "${WAIT_FOR_TRIVY:-1}" == 0 ]]; then exit 0; fi
         if [[ -f settle.sh ]]; then source settle.sh; fi
       )
     done
-    echo "==> Ready. KUBECONFIG=${KUBECONFIG}"
+    echo "==> Components installed. KUBECONFIG=${KUBECONFIG}"
     ;;
   settle)
     shift

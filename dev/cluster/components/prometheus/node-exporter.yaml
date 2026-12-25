@@ -12,8 +12,6 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: node-exporter }
     spec:
-      hostNetwork: true
-      hostPID: true
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -24,11 +22,16 @@ spec:
           args:
             - --path.rootfs=/host/root
             - --path.sysfs=/host/sys
-            - --path.procfs=/host/proc
+            - --path.procfs=/node-proc
             - --web.listen-address=:9100
-            - --no-collector.wifi
-            - --no-collector.hwmon
-            - --no-collector.btrfs
+            - --collector.disable-defaults
+            - --collector.cpu
+            - --collector.meminfo
+            - --collector.diskstats
+            - --collector.filesystem
+            - --collector.netdev
+            - --no-collector.netdev.netlink
+            - --collector.uname
             - --collector.netdev.device-exclude=^(veth.*|cni.*|flannel.*)$
             # The default list less overlay, so the k3s container's root appears.
             - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs|tmpfs)$
@@ -38,7 +41,7 @@ spec:
             - name: metrics
               containerPort: 9100
           resources:
-            requests: { cpu: 10m, memory: 32Mi }
+            requests: { cpu: 10m, memory: 32Mi, ephemeral-storage: 1Mi }
             limits: { memory: 64Mi }
           securityContext:
             allowPrivilegeEscalation: false
@@ -48,7 +51,13 @@ spec:
             # No mount propagation: inside k3s-in-Docker / is not a shared mount.
             - { name: root, mountPath: /host/root, readOnly: true }
             - { name: sys, mountPath: /host/sys, readOnly: true }
-            - { name: proc, mountPath: /host/proc, readOnly: true }
+            # proc/net is relative to the reader. Use PID 1's network counters from the node.
+            - { name: proc, mountPath: /node-proc/1, subPath: "1", readOnly: true }
+            - { name: proc, mountPath: /node-proc/net, subPath: 1/net, readOnly: true }
+            - { name: proc, mountPath: /node-proc/stat, subPath: stat, readOnly: true }
+            - { name: proc, mountPath: /node-proc/cpuinfo, subPath: cpuinfo, readOnly: true }
+            - { name: proc, mountPath: /node-proc/meminfo, subPath: meminfo, readOnly: true }
+            - { name: proc, mountPath: /node-proc/diskstats, subPath: diskstats, readOnly: true }
       volumes:
         - { name: root, hostPath: { path: / } }
         - { name: sys, hostPath: { path: /sys } }

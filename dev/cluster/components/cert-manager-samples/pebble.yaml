@@ -45,6 +45,7 @@ spec:
       labels:
         app: pebble
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: pebble
           image: ghcr.io/letsencrypt/pebble:2.10.1@sha256:ddf230642b1a584f519f32e347de1b05a6e4c1f6c35c1863b33effeab5f78199
@@ -69,6 +70,7 @@ spec:
               readOnly: true
           resources:
             requests:
+              ephemeral-storage: 1Mi
               cpu: 10m
               memory: 32Mi
             limits:

@@ -1,19 +1,41 @@
-# Waits for billing-db's archiving and first backup to fail, for orders-db's and audit-db's
+# Waits for billing-db's archiving and newest backup to fail, for orders-db's and audit-db's
 # archiving to work, for orders-replica-db to stream from orders-db, and for orders-hourly's
 # newest backup to complete.
 
-has_backup() { # schedule phase
+newest_backup() { # schedule status-field
   kubectl -n databases get backups.postgresql.cnpg.io -l "cnpg.io/scheduled-backup=$1" \
-    -o jsonpath='{.items[*].status.phase}' | grep -qw "$2"
+    --sort-by=.metadata.creationTimestamp -o jsonpath="{.items[-1:].status.$2}"
 }
 
 newest_backup_is() { # schedule phase
-  kubectl -n databases get backups.postgresql.cnpg.io -l "cnpg.io/scheduled-backup=$1" \
-    --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].status.phase}' | grep -qx "$2"
+  [[ "$(newest_backup "$1" phase)" == "$2" ]]
 }
 
 newest_backup_done() { # schedule
   newest_backup_is "$1" completed || newest_backup_is "$1" failed
+}
+
+back_up() { # schedule cluster
+  kubectl -n databases create -f - <<EOF
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata:
+  generateName: $1-
+  namespace: databases
+  labels: { cnpg.io/scheduled-backup: $1 }
+spec:
+  cluster: { name: $2 }
+  method: plugin
+  pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
+EOF
+}
+
+# The cause of a failed backup is only in the log of the container that took it.
+newest_failure_is_logged() { # schedule
+  local container
+  container=$(newest_backup "$1" instanceID.ContainerID)
+  newest_backup_is "$1" failed && [[ -n "${container}" ]] &&
+    [[ "$(kubectl -n databases get pods -o jsonpath='{.items[*].status.containerStatuses[*].containerID}')" == *"${container}"* ]]
 }
 
 replica_streams() {
@@ -26,21 +48,13 @@ replica_streams() {
 echo "==> Waiting for billing-db's archiving and backup to fail, the others' archiving, and an orders-hourly backup"
 kubectl -n databases wait cluster/billing-db --for=condition=ContinuousArchiving=False --timeout=600s
 kubectl -n databases wait cluster/orders-db cluster/audit-db --for=condition=ContinuousArchiving=True --timeout=600s
-retry has_backup billing-nightly failed
+retry newest_backup_done billing-nightly
+# After a restart the newest one can have completed, or its log can be gone.
+newest_failure_is_logged billing-nightly || back_up billing-nightly billing-db
+retry newest_failure_is_logged billing-nightly
 retry newest_backup_done orders-hourly
 # The immediate run can predate the bucket, and the next scheduled one can be an hour away.
-newest_backup_is orders-hourly failed && kubectl -n databases create -f - <<EOF
-apiVersion: postgresql.cnpg.io/v1
-kind: Backup
-metadata:
-  generateName: orders-hourly-
-  namespace: databases
-  labels: { cnpg.io/scheduled-backup: orders-hourly }
-spec:
-  cluster: { name: orders-db }
-  method: plugin
-  pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
-EOF
+newest_backup_is orders-hourly failed && back_up orders-hourly orders-db
 retry newest_backup_is orders-hourly completed
 
 echo "==> Waiting for orders-replica-db's designated primary to stream from orders-db"

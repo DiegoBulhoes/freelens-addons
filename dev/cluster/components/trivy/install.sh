@@ -10,7 +10,14 @@ patches:
   - target: {kind: ConfigMap, name: trivy-operator-trivy-config}
     patch: '[{"op": "replace", "path": "/data/trivy.resources.requests.cpu", "value": "25m"}]'
   - target: {kind: Deployment, name: trivy-operator}
-    patch: '[{"op": "add", "path": "/spec/template/spec/containers/0/env/-", "value": {"name": "OPERATOR_CONCURRENT_SCAN_JOBS_LIMIT", "value": "5"}}]'
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: OPERATOR_CONCURRENT_SCAN_JOBS_LIMIT, value: "5"}
+      # The job deadline includes downloading the database before the scanner starts.
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: OPERATOR_SCAN_JOB_TIMEOUT, value: "15m"}
 EOF
 wait_deploy trivy-system trivy-operator
 

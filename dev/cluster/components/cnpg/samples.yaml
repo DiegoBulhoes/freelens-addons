@@ -24,6 +24,16 @@ stringData:
   ACCESS_KEY_ID: nobody
   ACCESS_SECRET_KEY: wrong-on-purpose
 ---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: rustfs
+  namespace: databases
+spec:
+  secretName: rustfs-tls
+  issuerRef: { kind: ClusterIssuer, name: demo-ca }
+  dnsNames: [rustfs.databases.svc, localhost]
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,10 +48,15 @@ spec:
     metadata:
       labels: { app: rustfs }
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: rustfs
+          resources:
+            requests: { cpu: 50m, memory: 64Mi, ephemeral-storage: 16Mi }
+            limits: { memory: 512Mi, ephemeral-storage: 512Mi }
           image: rustfs/rustfs:1.0.0@sha256:8cc9801755448b71a786705ce76692c77e14936cccd87cf2fc31842e58f4d1ff
           env:
+            - { name: RUSTFS_TLS_PATH, value: /tls }
             - name: RUSTFS_ACCESS_KEY
               valueFrom: { secretKeyRef: { name: s3-credentials, key: ACCESS_KEY_ID } }
             - name: RUSTFS_SECRET_KEY
@@ -49,9 +64,17 @@ spec:
           ports:
             - { name: s3, containerPort: 9000 }
           volumeMounts:
+            - { name: tls, mountPath: /tls, readOnly: true }
             - { name: data, mountPath: /data }
             - { name: logs, mountPath: /logs }
       volumes:
+        - name: tls
+          secret:
+            secretName: rustfs-tls
+            items:
+              - { key: tls.crt, path: rustfs_cert.pem }
+              - { key: tls.key, path: rustfs_key.pem }
+              - { key: ca.crt, path: ca.crt }
         # On a volume: an emptyDir is lost when the k3s container is recreated, and the bucket with it.
         - name: data
           persistentVolumeClaim: { claimName: rustfs-data }
@@ -87,7 +110,8 @@ spec:
   retentionPolicy: 7d
   configuration:
     destinationPath: s3://backups/
-    endpointURL: http://rustfs.databases.svc:9000
+    endpointURL: https://rustfs.databases.svc:9000
+    endpointCA: { name: rustfs-public-ca, key: ca.crt }
     s3Credentials:
       accessKeyId: { name: s3-credentials, key: ACCESS_KEY_ID }
       secretAccessKey: { name: s3-credentials, key: ACCESS_SECRET_KEY }
@@ -102,7 +126,8 @@ metadata:
 spec:
   configuration:
     destinationPath: s3://backups/
-    endpointURL: http://rustfs.databases.svc:9000
+    endpointURL: https://rustfs.databases.svc:9000
+    endpointCA: { name: rustfs-public-ca, key: ca.crt }
     s3Credentials:
       accessKeyId: { name: s3-credentials-wrong, key: ACCESS_KEY_ID }
       secretAccessKey: { name: s3-credentials-wrong, key: ACCESS_SECRET_KEY }

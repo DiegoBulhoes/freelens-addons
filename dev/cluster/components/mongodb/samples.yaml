@@ -41,6 +41,16 @@ spec:
         - name: readWriteAnyDatabase
           db: admin
       scramCredentialsSecretName: catalog-admin-scram
+    - name: freelens-monitor
+      db: admin
+      passwordSecretRef:
+        name: catalog-monitor-password
+      roles:
+        - name: clusterMonitor
+          db: admin
+        - name: read
+          db: local
+      scramCredentialsSecretName: catalog-monitor-scram
   # Small requests: the whole seed has to fit a CI runner's four CPUs.
   statefulSet:
     spec:
@@ -54,6 +64,12 @@ spec:
               resources: { requests: { cpu: 25m, memory: 50M } }
           containers:
             - name: mongod
+              env:
+                - name: FREELENS_MONGO_MONITOR_USER
+                  value: freelens-monitor
+                - name: FREELENS_MONGO_MONITOR_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: catalog-monitor-password, key: password }
               resources: { requests: { cpu: 25m, memory: 200M } }
             - name: mongodb-agent
               resources: { requests: { cpu: 25m, memory: 100M } }
@@ -252,3 +268,12 @@ spec:
               resources: { requests: { cpu: 25m, memory: 200M } }
             - name: mongodb-agent
               resources: { requests: { cpu: 25m, memory: 100M } }
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: catalog-monitor-password
+  namespace: mongodb
+stringData:
+  password: dev-monitor-not-a-secret

@@ -33,7 +33,9 @@ wait_deploy opentelemetry-operator-system opentelemetry-operator-controller-mana
 
 echo "==> Instances, monitors, rules and node metrics"
 # No admission webhook in the bundle: the invalid monitors and rules are accepted, then rejected.
-apply prometheus.yaml monitors.yaml rules.yaml node-exporter.yaml
+# Retire the former Usage fixture from dev clusters seeded before the switch to pod networking.
+kubectl -n monitoring delete pod/host-network-sample --ignore-not-found
+apply prometheus.yaml monitors.yaml rules.yaml node-exporter.yaml kube-state-metrics.yaml usage-network-pod.yaml
 
 echo "==> Collector with a TargetAllocator"
 apply targetallocator-rbac.yaml

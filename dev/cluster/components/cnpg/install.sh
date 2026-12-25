@@ -12,11 +12,16 @@ wait_deploy cnpg-system barman-cloud
 
 echo "==> Postgres clusters, backups and poolers"
 apply samples.yaml
+kubectl -n databases wait certificate/rustfs --for=condition=Ready --timeout=180s
+# Barman only needs the public CA. Keep the server private key in the RustFS pod.
+kubectl -n databases get secret rustfs-tls -o jsonpath='{.data.ca\.crt}' | base64 -d |
+  kubectl -n databases create secret generic rustfs-public-ca --from-file=ca.crt=/dev/stdin --dry-run=client -o yaml |
+  kubectl apply -f -
 wait_deploy databases rustfs
 # Barman creates no bucket before it archives WAL; 409 means it is already there.
 create_bucket() {
   kubectl -n databases exec deploy/rustfs -- sh -c 'curl -sS -o /dev/null -w "%{http_code}" -X PUT \
-    --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" http://localhost:9000/backups' \
+    --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" --cacert /tls/ca.crt https://localhost:9000/backups' \
     | grep -qE '^(200|409)$'
 }
 retry create_bucket

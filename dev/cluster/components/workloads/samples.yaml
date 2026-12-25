@@ -1,4 +1,4 @@
-# Deliberately imperfect (root, no limits): Trivy's config audit needs something to flag.
+# Deliberately imperfect (root, no CPU limit): Trivy's config audit needs something to flag.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,8 +16,12 @@ spec:
       labels:
         app: web
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: web
+          resources:
+            requests: { cpu: 5m, memory: 8Mi, ephemeral-storage: 1Mi }
+            limits: { memory: 128Mi }
           # Old on purpose: a current tag has nothing to report.
           image: nginx:1.24.0
           ports:
@@ -40,8 +44,12 @@ spec:
       labels:
         app: api
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: api
+          resources:
+            requests: { cpu: 5m, memory: 8Mi, ephemeral-storage: 1Mi }
+            limits: { memory: 128Mi }
           image: python:3.9-slim
           command: ["python", "-m", "http.server", "8080"]
           ports:
@@ -63,8 +71,12 @@ spec:
       labels:
         app: broken
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: broken
+          resources:
+            requests: { cpu: 5m, memory: 8Mi, ephemeral-storage: 1Mi }
+            limits: { memory: 128Mi }
           image: busybox:1.36
           command: ["sh", "-c", "echo starting; sleep 5; exit 1"]
 ---
@@ -84,8 +96,12 @@ spec:
       labels:
         app: unscannable
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: unscannable
+          resources:
+            requests: { cpu: 5m, memory: 8Mi, ephemeral-storage: 1Mi }
+            limits: { memory: 128Mi }
           image: registry.invalid/freelens-addons/nothing:1
 ---
 # Reads secrets cluster-wide, for the RBAC assessment to flag.

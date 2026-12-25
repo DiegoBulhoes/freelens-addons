@@ -18,4 +18,8 @@ retry apply collectors.yaml
 
 echo "==> Workloads"
 # After the Instrumentations: a pod admitted before its Instrumentation is never injected.
+# Migrate the old seed Job once: Kubernetes makes its pod template immutable.
+if [[ $(kubectl -n otel-batch get job migrate --ignore-not-found -o jsonpath='{.metadata.name}:{.spec.template.spec.automountServiceAccountToken}') == migrate: ]]; then
+  kubectl -n otel-batch delete job migrate --wait=true
+fi
 apply samples.yaml

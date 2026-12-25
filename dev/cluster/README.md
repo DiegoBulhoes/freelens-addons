@@ -5,7 +5,8 @@ A disposable k3s to develop the extensions against. The kubeconfig goes to
 
 | Command | What it does |
 |---------|--------------|
-| `make cluster` | Start k3s and install every component |
+| `make cluster` | Start k3s and install every component. Locally the Trivy sample rollouts and report checks continue in the background. Make prints the temporary log path for their progress and final result |
+| `make cluster WAIT_FOR_TRIVY=1` | Wait for the Trivy examples and report checks before returning. CI uses this mode |
 | `make cluster PACKAGE=cnpg` | Install only what that package's e2e suites need, as its CI leg does. Run `make cluster-down` first for a cluster with nothing else |
 | `make cluster-down` | Stop it and delete its data |
 

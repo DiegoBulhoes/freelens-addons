@@ -57,6 +57,7 @@ retry target_health serviceMonitor/monitoring/prom-self/0 up
 retry target_health serviceMonitor/monitoring/down-path/0 down
 retry target_health serviceMonitor/monitoring/kubelet/0 up
 retry target_health podMonitor/monitoring/node-exporter/0 up
+retry target_health podMonitor/monitoring/kube-state-metrics/0 up
 retry target_health podMonitor/prom-apps/prom-pods/0 up
 retry target_health scrapeConfig/prom-apps/static-self up
 retry pool_loaded serviceMonitor/prom-apps/no-endpoints/0
@@ -68,3 +69,5 @@ wait_deploy otel-collectors scraper-targetallocator
 kubectl -n otel-collectors wait opentelemetrycollectors.opentelemetry.io/scraper \
   --for=jsonpath='{.status.scale.statusReplicas}'=1/1 --timeout=300s
 retry ta_job
+
+kubectl -n monitoring wait pod/usage-network-sample --for=condition=Ready --timeout=180s

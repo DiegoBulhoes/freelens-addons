@@ -18,6 +18,10 @@ spec:
       labels:
         app: stalled
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: stalled
+          resources:
+            requests: { cpu: 5m, memory: 8Mi, ephemeral-storage: 1Mi }
+            limits: { memory: 128Mi }
           image: nginx:1.24.0
