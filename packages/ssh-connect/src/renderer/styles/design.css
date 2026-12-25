@@ -1,0 +1,1073 @@
+/*
+ * The design standard. Edit it here and run the skill's scripts/copy-design-standard.sh; never edit a copy.
+ *
+ * - Colours come from the host's theme; the one literal is a pressed filter's white.
+ * - Content sits on --sidebarBackground: --layoutBackground equals it in the light theme.
+ * - Every component that can be a <button> resets `text-align: center`.
+ */
+
+.SSHConnect {
+  --ssh-connect-gap-xs: calc(var(--unit, 8px) * 0.5);
+  --ssh-connect-gap-sm: var(--unit, 8px);
+  --ssh-connect-gap-md: calc(var(--unit, 8px) * 2);
+  --ssh-connect-gap-lg: calc(var(--unit, 8px) * 3);
+
+  --ssh-connect-small: var(--font-size-small, 12px);
+  --ssh-connect-radius: var(--border-radius, 3px);
+  --ssh-connect-line: var(--borderFaintColor, rgba(127, 127, 127, 0.25));
+  --ssh-connect-line-strong: var(--borderColor, rgba(127, 127, 127, 0.5));
+  --ssh-connect-surface: var(--sidebarBackground, rgba(127, 127, 127, 0.15));
+  --ssh-connect-surface-hover: var(--sidebarItemHoverBackground, rgba(127, 127, 127, 0.25));
+
+  --ssh-connect-tone-critical: var(--colorError);
+  --ssh-connect-tone-warning: var(--colorWarning);
+  --ssh-connect-tone-ok: var(--colorSuccess);
+  --ssh-connect-tone-info: var(--colorInfo);
+
+  color: var(--textColorPrimary);
+}
+
+.SSHConnect :is(button, a, input):focus-visible {
+  outline: 2px solid var(--colorInfo);
+  outline-offset: 1px;
+}
+
+/* The host's ConfirmDialog is white in every theme; ours follows the theme. */
+.ConfirmDialog:has(.SSHConnect-dialog) > .dialog-content {
+  border: 1px solid var(--borderColor);
+  background-color: var(--contentColor);
+  color: var(--textColorPrimary);
+}
+
+.ConfirmDialog:has(.SSHConnect-dialog) .confirm-buttons {
+  background: var(--layoutBackground);
+}
+
+/* One text colour in our dialogs; the two root classes outrank the host's control rules. */
+.SSHConnect.SSHConnect-dialog,
+.SSHConnect.SSHConnect-dialog
+  :is(
+    .SSHConnect-muted,
+    .SSHConnect-hint,
+    .SSHConnect-filter:not([aria-pressed="true"]),
+    .Checkbox,
+    .Checkbox label,
+    .Input,
+    .Input label,
+    input
+  ) {
+  color: inherit;
+}
+
+/* ─── Page ──────────────────────────────────────────────────────────────── */
+
+.SSHConnect-page {
+  height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: var(--ssh-connect-gap-lg);
+  display: grid;
+  grid-auto-rows: min-content;
+  gap: var(--ssh-connect-gap-lg);
+  min-width: 0;
+}
+
+/* Laid out as the host's `.ItemListLayout`. */
+.SSHConnect-page--list {
+  padding: 0;
+  gap: 0;
+  background: var(--contentColor);
+}
+
+.SSHConnect-page--list > .SSHConnect-page__head {
+  padding: var(--ssh-connect-gap-md);
+}
+
+.SSHConnect-page--list > .SSHConnect-filters {
+  padding: 0 var(--ssh-connect-gap-md) var(--ssh-connect-gap-md);
+}
+
+.SSHConnect-page--list > .SSHConnect-section > .SSHConnect-section__note {
+  padding: 0 var(--ssh-connect-gap-md) var(--ssh-connect-gap-md);
+}
+
+.SSHConnect-page__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ssh-connect-gap-md);
+  flex-wrap: wrap;
+}
+
+.SSHConnect-page__head > :first-child {
+  flex: 1 1 20em;
+  min-width: 0;
+}
+
+.SSHConnect-page__headline {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ssh-connect-gap-sm);
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: calc(var(--unit, 8px) * 3);
+  font-weight: var(--font-weight-normal, 400);
+  line-height: 1.25;
+}
+
+.SSHConnect-page__subline {
+  margin: var(--ssh-connect-gap-xs) 0 0;
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect-page__count {
+  font-size: var(--font-size-small, 12px);
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect-page__subline--alarm {
+  color: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-page__actions {
+  display: grid;
+  justify-items: end;
+  gap: var(--ssh-connect-gap-xs);
+  max-width: 28em;
+  text-align: right;
+}
+
+/* ─── Section ───────────────────────────────────────────────────────────── */
+
+.SSHConnect-section {
+  display: grid;
+  gap: var(--ssh-connect-gap-sm);
+  min-width: 0;
+}
+
+.SSHConnect-section__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ssh-connect-gap-sm);
+  flex-wrap: wrap;
+}
+
+.SSHConnect-section__bar > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+
+.SSHConnect-section__title {
+  margin: 0;
+  font-size: var(--font-size-big, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.SSHConnect-section__note {
+  margin: 0;
+  color: var(--textColorSecondary);
+}
+
+/* ─── Cards ─────────────────────────────────────────────────────────────── */
+
+/* auto-fill, not auto-fit: a card keeps its width however few there are. */
+.SSHConnect-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--ssh-connect-gap-sm);
+}
+
+.SSHConnect-card {
+  display: grid;
+  align-content: start;
+  gap: var(--ssh-connect-gap-xs);
+  padding: var(--ssh-connect-gap-md);
+  border: 1px solid var(--ssh-connect-line);
+  border-radius: var(--ssh-connect-radius);
+  background: var(--ssh-connect-surface);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.SSHConnect-card {
+  cursor: pointer;
+}
+
+button.SSHConnect-card:hover {
+  background: var(--ssh-connect-surface-hover);
+  border-color: var(--ssh-connect-line-strong);
+}
+
+.SSHConnect-card__value {
+  font-size: calc(var(--unit, 8px) * 3.5);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.SSHConnect-card__label {
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect-card--critical .SSHConnect-card__value {
+  color: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-card--warning .SSHConnect-card__value {
+  color: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-card--info .SSHConnect-card__value {
+  color: var(--ssh-connect-tone-info);
+}
+
+.SSHConnect-card--ok .SSHConnect-card__value {
+  color: var(--ssh-connect-tone-ok);
+}
+
+/* ─── Rows ──────────────────────────────────────────────────────────────── */
+
+.SSHConnect-list {
+  display: grid;
+  gap: var(--ssh-connect-gap-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.SSHConnect-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ssh-connect-gap-md);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--ssh-connect-gap-sm) var(--ssh-connect-gap-md);
+  border: 1px solid var(--ssh-connect-line);
+  border-left: 3px solid var(--ssh-connect-line);
+  border-radius: var(--ssh-connect-radius);
+  background: var(--ssh-connect-surface);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.SSHConnect-row {
+  cursor: pointer;
+}
+
+button.SSHConnect-row:hover,
+.SSHConnect-row:has(> button.SSHConnect-row__main:hover) {
+  background: var(--ssh-connect-surface-hover);
+}
+
+.SSHConnect-row--critical {
+  border-left-color: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-row--warning {
+  border-left-color: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-row--info {
+  border-left-color: var(--ssh-connect-tone-info);
+}
+
+.SSHConnect-row--ok {
+  border-left-color: var(--ssh-connect-tone-ok);
+}
+
+.SSHConnect-row__state {
+  flex: 0 0 9em;
+  font-size: var(--ssh-connect-small);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--textColorSecondary);
+  overflow-wrap: anywhere;
+}
+
+.SSHConnect-row--critical .SSHConnect-row__state {
+  color: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-row--warning .SSHConnect-row__state {
+  color: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-row--info .SSHConnect-row__state {
+  color: var(--ssh-connect-tone-info);
+}
+
+.SSHConnect-row--ok .SSHConnect-row__state {
+  color: var(--ssh-connect-tone-ok);
+}
+
+.SSHConnect-row__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+button.SSHConnect-row__main {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.SSHConnect-row__name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ssh-connect-gap-xs) var(--ssh-connect-gap-sm);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.SSHConnect-row__meta {
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect-row__reason {
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+  overflow-wrap: anywhere;
+}
+
+.SSHConnect-row__aside {
+  flex: none;
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.SSHConnect-row__actions {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: var(--ssh-connect-gap-xs);
+}
+
+/* A value to copy beside its button: the value wraps anywhere, so the button stays in view. */
+.SSHConnect-copyable {
+  display: flex;
+  align-items: center;
+  gap: var(--ssh-connect-gap-sm);
+}
+
+.SSHConnect-copyable > code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Boxes ─────────────────────────────────────────────────────────────── */
+
+.SSHConnect-box {
+  display: grid;
+  gap: var(--ssh-connect-gap-xs);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--ssh-connect-gap-sm) var(--ssh-connect-gap-md);
+  border: 1px solid var(--ssh-connect-line);
+  border-left: 3px solid var(--ssh-connect-line);
+  border-radius: var(--ssh-connect-radius);
+  background: var(--ssh-connect-surface);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.SSHConnect-box {
+  cursor: pointer;
+}
+
+button.SSHConnect-box:hover {
+  background: var(--ssh-connect-surface-hover);
+}
+
+.SSHConnect-box--critical {
+  border-left-color: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-box--warning {
+  border-left-color: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-box--info {
+  border-left-color: var(--ssh-connect-tone-info);
+}
+
+.SSHConnect-box--ok {
+  border-left-color: var(--ssh-connect-tone-ok);
+}
+
+.SSHConnect-box__head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: var(--ssh-connect-gap-sm);
+  width: 100%;
+}
+
+button.SSHConnect-box__head {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.SSHConnect-box__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ssh-connect-gap-xs) var(--ssh-connect-gap-sm);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.SSHConnect-box__meta {
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect-box__count {
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.SSHConnect-box__reason {
+  margin: 0;
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+  overflow-wrap: anywhere;
+}
+
+/* ─── Chips ─────────────────────────────────────────────────────────────── */
+
+.SSHConnect-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ssh-connect-gap-xs);
+}
+
+/* On the surface grey, so it takes the page's colour to stand out. */
+.SSHConnect-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--ssh-connect-gap-xs);
+  padding: 1px var(--ssh-connect-gap-sm);
+  border: 1px solid transparent;
+  border-radius: var(--ssh-connect-radius);
+  background: var(--contentColor, rgba(127, 127, 127, 0.1));
+  font: inherit;
+  font-size: var(--ssh-connect-small);
+  color: inherit;
+  text-align: left;
+}
+
+button.SSHConnect-chip {
+  color: var(--colorInfo);
+  cursor: pointer;
+}
+
+button.SSHConnect-chip:hover {
+  border-color: var(--colorInfo);
+}
+
+.SSHConnect-chip__meta {
+  color: var(--textColorSecondary);
+}
+
+/* ─── Tags ──────────────────────────────────────────────────────────────── */
+
+/* Toned through `color`, so a domain class that sets it tones the tag too. */
+.SSHConnect-tag {
+  display: inline-block;
+  padding: 0 var(--ssh-connect-gap-xs);
+  border: 1px solid currentColor;
+  border-radius: var(--ssh-connect-radius);
+  font-size: var(--ssh-connect-small);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.SSHConnect-tag--critical {
+  color: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-tag--warning {
+  color: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-tag--info {
+  color: var(--ssh-connect-tone-info);
+}
+
+.SSHConnect-tag--ok {
+  color: var(--ssh-connect-tone-ok);
+}
+
+.SSHConnect-tag--neutral {
+  color: var(--textColorSecondary);
+}
+
+/* ─── Tables ────────────────────────────────────────────────────────────── */
+
+/* Value for value as the host's lists (Freelens 1.10.3 `.ItemListLayout`, `.TableCell`). */
+.SSHConnect-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--contentColor);
+}
+
+.SSHConnect-table th {
+  box-sizing: border-box;
+  height: 33px;
+  padding: var(--ssh-connect-gap-sm);
+  border-top: 1px solid var(--borderFaintColor);
+  border-bottom: 1px solid var(--borderFaintColor);
+  background: var(--tableHeaderBackground);
+  font-weight: var(--font-weight-normal, 400);
+  line-height: 1.1;
+  text-align: left;
+  color: var(--tableHeaderColor, var(--textColorPrimary));
+  white-space: nowrap;
+}
+
+.SSHConnect-table th:first-child,
+.SSHConnect-table td:first-child {
+  padding-left: var(--ssh-connect-gap-md);
+}
+
+/* 33px: the pitch at which the host's virtual list places its rows. */
+.SSHConnect-table td {
+  box-sizing: border-box;
+  height: 33px;
+  /* No vertical padding, so a 23px ⋮ or a tag fits. */
+  padding: 0 var(--ssh-connect-gap-sm);
+  line-height: 1.1;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.SSHConnect-table__number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every column that must not break needs __shrink, or this one squeezes it to a letter per line. */
+.SSHConnect-table__fill {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.SSHConnect-table__shrink {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.SSHConnect-table__actions {
+  width: 1%;
+  line-height: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* The first cell of a selectable row, holding the host's own Checkbox, as its lists do. */
+.SSHConnect-table__check {
+  width: 1%;
+  padding-right: 0;
+  line-height: 0;
+}
+
+/* Keep the host's native input keyboard-accessible behind its visual check icon. */
+.SSHConnect-table__check .Checkbox input[type="checkbox"] {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.SSHConnect-table__check .Checkbox input:focus-visible + .check-icon {
+  outline: 2px solid var(--colorInfo);
+  outline-offset: 2px;
+}
+
+.SSHConnect-table__row--selected td {
+  background: var(--tableBgcSelected, var(--ssh-connect-surface-hover));
+}
+
+.SSHConnect-table__row--clickable {
+  cursor: pointer;
+}
+
+.SSHConnect-table__row--clickable:hover td {
+  background: var(--tableBgcSelected, var(--ssh-connect-surface-hover));
+}
+
+.SSHConnect-table th[aria-sort] > .SSHConnect-sort {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.SSHConnect-table th[aria-sort="ascending"] > .SSHConnect-sort::after {
+  content: " ▲";
+}
+
+.SSHConnect-table th[aria-sort="descending"] > .SSHConnect-sort::after {
+  content: " ▼";
+}
+
+/* ─── Facts ─────────────────────────────────────────────────────────────── */
+
+.SSHConnect-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--ssh-connect-gap-xs) var(--ssh-connect-gap-md);
+  margin: 0;
+  padding: var(--ssh-connect-gap-sm) var(--ssh-connect-gap-md);
+  border: 1px solid var(--ssh-connect-line);
+  border-radius: var(--ssh-connect-radius);
+  background: var(--ssh-connect-surface);
+}
+
+.SSHConnect-facts dt {
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Banner ────────────────────────────────────────────────────────────── */
+
+.SSHConnect-banner {
+  display: grid;
+  gap: var(--ssh-connect-gap-xs);
+  padding: var(--ssh-connect-gap-sm) var(--ssh-connect-gap-md);
+  border: 1px solid var(--ssh-connect-tone-warning);
+  border-radius: var(--ssh-connect-radius);
+  background: var(--ssh-connect-surface);
+}
+
+.SSHConnect-banner__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ssh-connect-gap-sm);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-banner__body {
+  overflow-wrap: anywhere;
+}
+
+.SSHConnect-banner--critical {
+  border-color: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-banner--critical .SSHConnect-banner__title {
+  color: var(--ssh-connect-tone-critical);
+}
+
+/* ─── Controls ──────────────────────────────────────────────────────────── */
+
+.SSHConnect-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ssh-connect-gap-xs);
+}
+
+.SSHConnect-filter {
+  padding: 2px var(--ssh-connect-gap-sm);
+  border: 1px solid var(--ssh-connect-line);
+  border-radius: var(--ssh-connect-radius);
+  background: transparent;
+  font: inherit;
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.SSHConnect-filter:hover {
+  border-color: var(--ssh-connect-line-strong);
+  color: var(--textColorPrimary);
+}
+
+.SSHConnect-filter[aria-pressed="true"] {
+  border-color: var(--colorInfo);
+  background: var(--colorInfo);
+  color: #fff;
+}
+
+.SSHConnect-filter__count {
+  margin-left: var(--ssh-connect-gap-xs);
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.SSHConnect-button {
+  padding: var(--ssh-connect-gap-xs) var(--ssh-connect-gap-md);
+  border: 1px solid var(--ssh-connect-line-strong);
+  border-radius: var(--ssh-connect-radius);
+  background: var(--ssh-connect-surface);
+  font: inherit;
+  color: var(--textColorPrimary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.SSHConnect-button:hover:not(:disabled) {
+  background: var(--ssh-connect-surface-hover);
+}
+
+.SSHConnect-button--primary {
+  border-color: var(--colorInfo);
+}
+
+.SSHConnect-button--caution {
+  border-color: var(--ssh-connect-tone-warning);
+  color: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-button:disabled {
+  border-color: var(--ssh-connect-line);
+  color: var(--textColorSecondary);
+  cursor: not-allowed;
+}
+
+.SSHConnect-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ssh-connect-gap-xs);
+  flex-wrap: wrap;
+}
+
+.SSHConnect-icon-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--textColorSecondary);
+  cursor: pointer;
+}
+
+.SSHConnect-icon-button:hover {
+  color: var(--textColorPrimary);
+}
+
+.SSHConnect-search {
+  min-width: 0;
+  padding: var(--ssh-connect-gap-xs) var(--ssh-connect-gap-sm);
+  border: 1px solid var(--inputControlBorder, var(--ssh-connect-line));
+  border-radius: var(--ssh-connect-radius);
+  background: var(--inputControlBackground, transparent);
+  font: inherit;
+  color: var(--textColorPrimary);
+}
+
+.SSHConnect-search:hover {
+  border-color: var(--inputControlHoverBorder, var(--ssh-connect-line-strong));
+}
+
+.SSHConnect-search:focus {
+  outline: none;
+  border-color: var(--colorInfo);
+}
+
+.SSHConnect-search--wide {
+  flex: 1 1 20rem;
+}
+
+.SSHConnect-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--colorInfo);
+  text-align: left;
+  cursor: pointer;
+}
+
+.SSHConnect-link:hover,
+.SSHConnect a:hover {
+  text-decoration: underline;
+}
+
+.SSHConnect a {
+  color: var(--colorInfo);
+  text-decoration: none;
+}
+
+/* ─── Picker ────────────────────────────────────────────────────────────── */
+
+.SSHConnect-picker {
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.SSHConnect-picker__side {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--ssh-connect-gap-sm);
+  padding: var(--ssh-connect-gap-md);
+  border-right: 1px solid var(--ssh-connect-line);
+  min-height: 0;
+}
+
+.SSHConnect-picker__list {
+  overflow-y: auto;
+  display: grid;
+  grid-auto-rows: min-content;
+  gap: 1px;
+  min-height: 0;
+}
+
+.SSHConnect-picker__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name aside" "meta aside";
+  align-items: center;
+  gap: 0 var(--ssh-connect-gap-sm);
+  padding: var(--ssh-connect-gap-sm);
+  border: none;
+  border-left: 2px solid transparent;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.SSHConnect-picker__item:hover {
+  background: var(--ssh-connect-surface-hover);
+}
+
+.SSHConnect-picker__item--selected {
+  border-left-color: var(--colorInfo);
+  background: var(--ssh-connect-surface);
+}
+
+.SSHConnect-picker__name {
+  grid-area: name;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.SSHConnect-picker__meta {
+  grid-area: meta;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect-picker__aside {
+  grid-area: aside;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.SSHConnect-picker__detail {
+  overflow-y: auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.SSHConnect-picker__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  margin: 0;
+  padding: var(--ssh-connect-gap-lg);
+  color: var(--textColorSecondary);
+  text-align: center;
+}
+
+/* ─── Status ────────────────────────────────────────────────────────────── */
+
+.SSHConnect-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ssh-connect-gap-xs);
+  white-space: nowrap;
+}
+
+.SSHConnect-status::before {
+  content: "";
+  width: 0.6em;
+  height: 0.6em;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--textColorSecondary);
+}
+
+.SSHConnect-status--critical::before {
+  background: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-status--warning::before {
+  background: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-status--info::before {
+  background: var(--ssh-connect-tone-info);
+}
+
+.SSHConnect-status--ok::before {
+  background: var(--ssh-connect-tone-ok);
+}
+
+/* ─── Namespace selector ────────────────────────────────────────────────── */
+
+.SSHConnect-namespaces {
+  min-width: 16em;
+}
+
+/* ─── Drawer ────────────────────────────────────────────────────────────── */
+
+.SSHConnect-drawer {
+  display: grid;
+  gap: var(--ssh-connect-gap-lg);
+  min-width: 0;
+  padding-block: var(--ssh-connect-gap-sm);
+}
+
+/* ─── Form ──────────────────────────────────────────────────────────────── */
+
+.SSHConnect-form {
+  display: grid;
+  gap: var(--ssh-connect-gap-md);
+}
+
+.SSHConnect-form__field {
+  display: grid;
+  gap: var(--ssh-connect-gap-xs);
+}
+
+/* ─── Selection ─────────────────────────────────────────────────────────── */
+
+.SSHConnect-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ssh-connect-gap-md);
+  padding: var(--ssh-connect-gap-sm) var(--ssh-connect-gap-md);
+  border-top: 1px solid var(--ssh-connect-line);
+  background: var(--ssh-connect-surface);
+}
+
+.SSHConnect-selection__what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.SSHConnect-selection__count {
+  color: var(--textColorSecondary);
+}
+
+/* ─── Text ──────────────────────────────────────────────────────────────── */
+
+.SSHConnect-muted {
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect-hint {
+  font-size: var(--ssh-connect-small);
+  color: var(--textColorSecondary);
+}
+
+.SSHConnect code,
+.SSHConnect-mono {
+  font-family: var(--font-monospace, monospace);
+  font-size: var(--ssh-connect-small);
+}
+
+.SSHConnect-truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.SSHConnect-text--critical {
+  color: var(--ssh-connect-tone-critical);
+}
+
+.SSHConnect-text--warning {
+  color: var(--ssh-connect-tone-warning);
+}
+
+.SSHConnect-text--info {
+  color: var(--ssh-connect-tone-info);
+}
+
+.SSHConnect-text--ok {
+  color: var(--ssh-connect-tone-ok);
+}
+
+/* The box sets the chart's height; the legend flows below, as on the host's resource charts. */
+.SSHConnect-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--ssh-connect-gap-sm);
+}
+
+.SSHConnect-chart {
+  align-content: start;
+  min-width: 0;
+}
+
+.SSHConnect-chart .chart-container {
+  position: relative;
+  height: 200px;
+}
+
+.SSHConnect-chart .legend {
+  justify-content: center;
+}
+
+.SSHConnect-chart__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ssh-connect-gap-sm) var(--ssh-connect-gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

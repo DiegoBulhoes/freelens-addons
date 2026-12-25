@@ -1,0 +1,48 @@
+services:
+  bastion:
+    image: freelens-addons/ssh-bastion:k3s-v1.36.4
+    profiles: ["ssh-e2e"]
+    build:
+      context: ./dev/ssh-connect
+      args:
+        USER_UID: ${USER_UID:-1000}
+    volumes:
+      - ${SSH_LAB_DIR:?SSH lab path is required}/server:/lab:ro
+    networks: [client, k3s]
+
+  local:
+    profiles: ["ssh-e2e"]
+    image: freelens-addons/ssh-bastion:k3s-v1.36.4
+    network_mode: container:${SSH_LAB_K3S_CONTAINER:?Existing K3s container is required}
+    command: ["/usr/sbin/sshd", "-D", "-e", "-p", "${SSH_LAB_LOCAL_PORT:?SSH port is required}"]
+    volumes:
+      - ${SSH_LAB_DIR:?SSH lab path is required}/server-local:/lab:ro
+
+  freelens:
+    profiles: ["ssh-e2e"]
+    image: ${FREELENS_IMAGE:-freelens-addons/freelens}:${FREELENS_VERSION:-2.0.0}
+    environment:
+      DISPLAY: ":99"
+      SCREEN_GEOMETRY: 1440x900x24
+      VNC_PORT: "5900"
+      NOVNC_PORT: "6080"
+      KUBECONFIG: /dev/null
+      FREELENS_EXTRA_ARGS: --remote-debugging-port=9222
+    volumes:
+      - ${SSH_LAB_DIR:?SSH lab path is required}/client:/home/dev/.ssh:ro
+      - ${SSH_LAB_DIR:?SSH lab path is required}/control:/lab-control
+      - ./packages/ssh-connect:/home/dev/.config/Freelens/extensions/ssh-connect:ro
+      - .:/workspace
+      - state:/home/dev/.config/Freelens
+    networks: [client]
+    shm_size: 1gb
+
+volumes:
+  state:
+
+networks:
+  client:
+    internal: true
+  k3s:
+    external: true
+    name: ${SSH_K3S_NETWORK:?K3s network is required}

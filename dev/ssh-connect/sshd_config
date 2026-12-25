@@ -1,0 +1,13 @@
+HostKey /lab/host-key
+AuthorizedKeysFile /lab/client.pub
+AllowUsers lab
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+# OpenSSH 9.2 shares local forwarding permissions with Unix sockets.
+AllowTcpForwarding local
+AllowStreamLocalForwarding local
+AllowAgentForwarding no
+X11Forwarding no
+PermitTTY no
+UsePAM no
