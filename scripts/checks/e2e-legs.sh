@@ -1,29 +1,68 @@
 #!/usr/bin/env bash
-# Fails unless the e2e matrix legs in ci.yaml, the packages and the keys of cluster.sh's
-# per-package map are the same names: a package without its leg would never run its suites in CI.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 WORKFLOW=.github/workflows/ci.yaml
 CLUSTER=dev/cluster/cluster.sh
+YQ=mikefarah/yq@sha256:cfc4eee658595834ef304eadb0c3ea721f3b7cb6404ad8b7cb909cc5b5145b23 # 4.53.6
 FAIL=0
 
-legs=$(sed -nE 's/^ +leg: \[(.*)\]$/\1/p' "${WORKFLOW}" | tr ',' '\n' | tr -d ' ' | sed '/^$/d')
-packages=$(for dir in packages/*/; do basename "${dir}"; done)
-entries=$(sed -nE '/^declare -A [A-Z_]+=\($/,/\)[[:space:]]*$/ s/^[[:space:]]*\[([^]]+)\]=.*/\1/p' "${CLUSTER}")
+bad() { printf '  \033[31m✗\033[0m %s\n' "$*" >&2; FAIL=1; }
 
-missing_from() { # name list where
-  grep -qxF "$1" <<<"$2" || { printf '  \033[31m✗\033[0m %s is not in %s\n' "$1" "$3"; FAIL=1; }
-}
+writes=(argocd cert-manager cnpg mongodb opentelemetry redis)
+for name in "${writes[@]}"; do
+  dir="packages/${name}"
+  jq -e '.scripts["test:e2e-writes"] == "vitest run --config e2e/writes.config.ts"' "${dir}/package.json" >/dev/null ||
+    bad "${name} must define test:e2e-writes using e2e/writes.config.ts"
+  [[ -s "${dir}/e2e/writes.config.ts" ]] || bad "${name} has no writes.config.ts"
+  [[ -d "${dir}/e2e/writes" ]] && [[ -n $(find "${dir}/e2e/writes" -type f -name '*.writes.ts' -size +0c -print -quit) ]] ||
+    bad "${name} has no write tests"
+done
+for name in prometheus ssh-connect trivy; do
+  jq -e '.scripts | has("test:e2e-writes") | not' "packages/${name}/package.json" >/dev/null ||
+    bad "${name} is read-only"
+done
+(( FAIL == 0 )) || exit "${FAIL}"
+echo 'Write suites are present for all six writable extensions'
+[[ "${1:-}" != --writes-only ]] || exit 0
 
-for name in $(printf '%s\n' "${legs}" "${packages}" "${entries}" | sort -u); do
-  missing_from "${name}" "${packages}" "packages/"
-  missing_from "${name}" "${legs}" "the e2e matrix of ${WORKFLOW}"
-  missing_from "${name}" "${entries}" "the per-package map of ${CLUSTER}"
+bash -n scripts/checks/host-smoke.sh
+shopt -s nullglob
+for file in .github/workflows/*.yaml .github/workflows/*.yml; do
+  workflow=$(docker run --rm -i "${YQ}" -o=json '.' <"${file}")
+  commands=$(jq -r '.jobs[].steps[]?.run // empty | @base64' <<<"${workflow}")
+  while read -r command; do
+    base64 -d <<<"${command}" | bash -n || bad "invalid shell syntax in ${file}"
+  done <<<"${commands}"
+  if [[ "${file}" == "${WORKFLOW}" ]]; then
+    ci=${workflow}
+  fi
 done
 
-if [[ ${FAIL} -eq 0 ]]; then
-  printf '  \033[32m✓\033[0m every package has its e2e leg and its cluster.sh entry\n'
-fi
-exit ${FAIL}
+packages=$(printf '%s\n' packages/*/ | cut -d/ -f2)
+legs=$(jq -r '.jobs.e2e.strategy.matrix.leg[]' <<<"${ci}")
+entries=$(sed -nE '/^declare -A NEEDS=\($/,/\)[[:space:]]*$/ s/^[[:space:]]*\[([^]]+)\]=.*/\1/p' "${CLUSTER}")
+
+for name in ${packages}; do
+  jq -e '.scripts["test:e2e"] == "vitest run --config e2e/vitest.config.ts"' "packages/${name}/package.json" >/dev/null ||
+    bad "${name} must define test:e2e using e2e/vitest.config.ts"
+  [[ -s "packages/${name}/e2e/shared/pages-render.e2e.ts" ]] || bad "${name} has no pages-render suite"
+done
+
+[[ $(sort <<<"${legs}") == $(sort <<<"${packages}") ]] || bad 'CI matrix must include each package once'
+[[ $(sort <<<"${entries}") == $(sort <<<"${packages}") ]] || bad 'Cluster NEEDS map must include each package once'
+jq -e '
+  .on.pull_request as $pr
+  | .jobs.e2e as $e2e
+  | ($pr.branches | index("main") != null)
+    and ($pr | has("paths") | not)
+    and (($pr["paths-ignore"] // []) | all(. == "**.md"))
+    and ($e2e.env.PACKAGE == "${{ matrix.leg }}")
+    and ([$e2e.steps[] | .run // empty] as $commands
+      | ["make cluster PACKAGE=\"${PACKAGE}\"", "make e2e PACKAGE=\"${PACKAGE}\"", "make e2e-writes PACKAGE=\"${PACKAGE}\""]
+      | all(. as $command | $commands | index($command) != null))
+' <<<"${ci}" >/dev/null || bad 'CI must run the three package targets and include workflow-only pull requests to main'
+
+(( FAIL != 0 )) || echo 'Workflow syntax, package matrix and E2E selectors checked'
+exit "${FAIL}"

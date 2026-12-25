@@ -49,9 +49,11 @@ services:
       context: ./dev/freelens
       args:
         FREELENS_VERSION: ${FREELENS_VERSION:-2.0.0}
+        FREELENS_SHA256:
+        FREELENS_CHANNEL: ${FREELENS_CHANNEL:-stable}
         USER_UID: ${USER_UID:-1000}
         USER_GID: ${USER_GID:-1000}
-    image: freelens-addons/freelens:${FREELENS_VERSION:-2.0.0}
+    image: ${FREELENS_IMAGE:-freelens-addons/freelens}:${FREELENS_VERSION:-2.0.0}
     network_mode: host
     environment:
       DISPLAY: ":99"

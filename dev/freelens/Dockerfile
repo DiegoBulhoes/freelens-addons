@@ -4,10 +4,11 @@ FROM node@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b
 # debian:bookworm-slim
 FROM debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
 
-ARG PNPM_SPEC="pnpm@12.3.4+sha512.961aa41fb077da3a04a441d9f8e15ebc0c96da8ef710b2eb67bf9ee7cb0610eabd48f1fd85f51cffe73846785fa0f87c56a3a872a1d893f8446741b5cce45457"
+ARG PNPM_SPEC="pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871"
 # Bump both together; the published checksum is <asset>.sha256 beside the release asset.
 ARG FREELENS_VERSION=2.0.0
 ARG FREELENS_SHA256=fb8353131b2d6f0717fe4c397254993a2b8a980ffec2d41628e29240acf97fd5
+ARG FREELENS_CHANNEL=stable
 ARG TARGETARCH=amd64
 
 # The host's UID, so bind-mounted build output is not owned by root.
@@ -46,8 +47,14 @@ RUN corepack enable pnpm \
     && corepack prepare "${PNPM_SPEC}" --activate \
     && pnpm --version
 
-RUN curl -fsSL -o /tmp/freelens.deb \
-      "https://github.com/freelensapp/freelens/releases/download/v${FREELENS_VERSION}/Freelens-${FREELENS_VERSION}-linux-${TARGETARCH}.deb" \
+RUN case "${FREELENS_CHANNEL}" in \
+      stable) repo=freelens ;; \
+      nightly) repo=freelens-nightly-builds ;; \
+      *) exit 1 ;; \
+    esac \
+    && [[ "${FREELENS_SHA256}" =~ ^[a-f0-9]{64}$ ]] \
+    && curl -fsSL -o /tmp/freelens.deb \
+      "https://github.com/freelensapp/${repo}/releases/download/v${FREELENS_VERSION}/Freelens-${FREELENS_VERSION}-linux-${TARGETARCH}.deb" \
     && echo "${FREELENS_SHA256}  /tmp/freelens.deb" | sha256sum -c - \
     && apt-get update \
     && apt-get install -y --no-install-recommends /tmp/freelens.deb \
@@ -63,6 +70,9 @@ RUN groupadd -g "${USER_GID}" dev \
 
 COPY entrypoint.sh seed-extensions.mjs /usr/local/bin/
 RUN chmod +x /usr/local/bin/entrypoint.sh
+
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-client openssl \
+    && rm -rf /var/lib/apt/lists/*
 
 USER dev
 WORKDIR /home/dev

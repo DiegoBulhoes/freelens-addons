@@ -56,6 +56,7 @@ clean_up() {
 }
 trap clean_up EXIT
 
+# safe.directory: steps run as root on the user's files; on GitHub, checkout sets it.
 # --bind: the steps' docker compose binds paths the host's daemon must find as they are here.
 run_job() { # job [act option...]
   fresh_copy
@@ -66,6 +67,7 @@ run_job() { # job [act option...]
       --container-options "-v ${DEV_KUBECONFIG_DIR}:${DEV_KUBECONFIG_DIR}" \
       --env "PROJECT=${PROJECT}" --env "K3S_PORT=${K3S_PORT}" --env "DEBUG_PORT=${DEBUG_PORT}" \
       --env "VNC_PORT=${VNC_PORT}" --env "NOVNC_PORT=${NOVNC_PORT}" \
+      --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env "GIT_CONFIG_VALUE_0=${SRC}" \
       --env "DEV_KUBECONFIG_DIR=${DEV_KUBECONFIG_DIR}" --env "USER_UID=${USER_UID}" --env "USER_GID=${USER_GID}"
   )
 }
@@ -85,7 +87,7 @@ run() {
   case "$1" in
     e2e) run_e2e ;;
     # After the legs: it must not inherit the last one's cluster.
-    smoke) remove_setup; run_job smoke ;;
+    smoke|smoke-latest) remove_setup; run_job "$1" ;;
     *) run_job "$1" ;;
   esac
 }

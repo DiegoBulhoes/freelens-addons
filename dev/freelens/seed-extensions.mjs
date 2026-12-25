@@ -1,6 +1,7 @@
 // Enables each extension under packages/ once (Freelens registers new ones disabled);
 // one disabled later in the UI stays disabled.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 const USER_DATA = process.env.FREELENS_USER_DATA ?? "/home/dev/.config/Freelens";
@@ -87,12 +88,20 @@ for (const name of discovered) {
 }
 
 mkdirSync(USER_DATA, { recursive: true });
-writeFileSync(SEEDED_FILE, JSON.stringify([...new Set(seeded)].sort((a, b) => a.localeCompare(b)), null, 2));
-
-if (touched.length === 0) {
-  log(`nothing to enable; ${discovered.length} extension(s) already handled`);
-  process.exit(0);
+// A marker is only valid once the host can read the new state. If marking fails,
+// the next boot sees the already enabled entry and finishes the interrupted run.
+function writeJson(path, value, indent) {
+  const temporary = path + "." + randomUUID();
+  try {
+    writeFileSync(temporary, JSON.stringify(value, null, indent), { flag: "wx", mode: 0o600 });
+    renameSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
 }
 
-writeFileSync(STATE_FILE, JSON.stringify(state, null, "\t"));
-log(`enabled on first sight: ${touched.join(", ")}`);
+if (touched.length) writeJson(STATE_FILE, state, "\t");
+writeJson(SEEDED_FILE, [...new Set(seeded)].sort((a, b) => a.localeCompare(b)), 2);
+
+if (touched.length) log(`enabled on first sight: ${touched.join(", ")}`);
+else log(`nothing to enable; ${discovered.length} extension(s) already handled`);
