@@ -24,11 +24,30 @@ scan_secrets() {
   fi
   docker run --rm --network none "${mounts[@]}" -w "${PWD}" \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e "GIT_CONFIG_VALUE_0=${PWD}" \
-    "${GITLEAKS}" git . --config=.gitleaks.toml --redact=100 --no-banner "$@"
+    "${GITLEAKS}" git . --config="${GITLEAKS_CONFIG:-.gitleaks.toml}" --redact=100 --no-banner "$@"
+}
+
+# One word per line, kept inside .git: names in a committed rule would themselves be the leak.
+scan_private_words() {
+  local words found
+  words="$(git rev-parse --git-common-dir)/info/private-words"
+  [[ -s "${words}" ]] || return 0
+  found="$(git diff --cached --no-color --no-ext-diff --text --unified=0 --diff-filter=ACMR | awk '
+    /^diff --git / { header = 1 }
+    header && /^\+\+\+ / { file = substr($0, 5); sub(/^b\//, "", file); print file ": the path"; next }
+    /^@@ / { header = 0; split($3, at, /[+,]/); line = at[2]; next }
+    !header && /^\+/ { print file ":" line++ ": " substr($0, 2) }
+  ' | grep -iF -f <(grep -v '^[[:space:]]*$' "${words}") | cut -d: -f1-2 | sort -u)"
+  [[ -z "${found}" ]] && return 0
+  printf 'Private words (%s) in staged lines:\n%s\n' "${words}" "${found}" >&2
+  return 1
 }
 
 case "${1:-}" in
-  staged) scan_secrets --pre-commit --staged; exit "$?" ;;
+  staged)
+    GITLEAKS_CONFIG=.gitleaks-personal.toml scan_secrets --pre-commit --staged --verbose || FAIL=1
+    scan_private_words || FAIL=1
+    exit "${FAIL}" ;;
   gitleaks) scan_secrets --log-opts="--all --full-history"; exit "$?" ;;
 esac
 
