@@ -13,7 +13,10 @@ import {
 import { createGateway } from "./gateway";
 import { remoteError, startSsh } from "./remote";
 
-function sessionId(profile: SshProfile, context: string): string {
+export function sessionId(
+  profile: Pick<SshProfile, "destination" | "kubeconfig">,
+  context: string,
+): string {
   return createHash("sha256")
     .update(JSON.stringify([profile.destination, profile.kubeconfig, context]))
     .digest("hex");
@@ -95,7 +98,10 @@ export class Connections {
   private failures = new Map<string, ConnectionStatus>();
   private readonly lifetime = new AbortController();
 
-  constructor(private readonly register: Register) {}
+  constructor(
+    private readonly register: Register,
+    private readonly changed: () => void = () => {},
+  ) {}
 
   async contexts(value: unknown): Promise<string[]> {
     this.lifetime.signal.throwIfAborted();
@@ -136,6 +142,7 @@ export class Connections {
     };
     this.failures.delete(id);
     this.sessions.set(id, session);
+    this.changed();
     const { signal } = session.controller;
     const local = join(session.directory, "socket");
     try {
@@ -159,6 +166,7 @@ export class Connections {
             ? "The API denied discovery (HTTP 403). The remote context's permissions still apply."
             : undefined,
       };
+      this.changed();
       return session.status;
     } catch (error) {
       if (this.sessions.get(id) === session) {
@@ -176,6 +184,7 @@ export class Connections {
     const session = this.sessions.get(id);
     if (session) this.finish(id, session);
     this.failures.delete(id);
+    this.changed();
   }
 
   dispose(): void {
@@ -220,5 +229,6 @@ export class Connections {
     } catch {
       console.warn("[ssh-connect] Could not remove temporary session files after closing access.");
     }
+    this.changed();
   }
 }

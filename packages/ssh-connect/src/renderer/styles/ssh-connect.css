@@ -1,0 +1,6 @@
+/* Above the host's list, which pads its own header. */
+.SSHConnect-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--ssh-connect-gap-sm) var(--ssh-connect-gap-md);
+}

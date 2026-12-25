@@ -55,6 +55,7 @@ the ssh-agent, which is off by default.
 | Feature | Note |
 |---------|------|
 | Saved connections | Each with its state, kept across restarts. They start disconnected |
+| SSH Connect category | In the catalog's menu, the saved connections with their state. Press one to connect and open its cluster; its **⋮** menu disconnects, edits or pins it |
 | Name in the catalog | Changes without a new SSH session. Without one, the context and server; an EKS ARN is shortened to its cluster name |
 | Several at once | Contexts with the same name on different servers stay apart |
 | What is saved | Server, kubeconfig path, context and name. Never the identity file or the agent choice |

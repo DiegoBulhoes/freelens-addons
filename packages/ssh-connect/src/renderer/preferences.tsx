@@ -105,7 +105,12 @@ export function Preferences({ ipc }: { ipc: Renderer.Ipc }) {
 
   useEffect(() => {
     ipc.invoke(channels.load).then(
-      (profiles) => setSaved(profiles as SavedProfile[]),
+      (profiles) => {
+        const entries = profiles as SavedProfile[];
+        const edited = new URLSearchParams(window.location.search).get("edit");
+        setSaved(entries);
+        setEditing(entries.find((entry) => profileKey(entry) === edited));
+      },
       (error) => setMessage(sshErrorMessage(error)),
     );
   }, [ipc]);

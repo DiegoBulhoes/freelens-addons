@@ -116,7 +116,7 @@ it.runIf(live)(
       expect(opened).toBe(true);
     };
     const savedRow = (name: string) => `[...document.querySelectorAll(".SSHConnect-row")]
-      .find((row) => row.querySelector(".SSHConnect-row__name")?.textContent === ${JSON.stringify(name)})`;
+      .find((row) => row.querySelector(".SSHConnect-row__name b")?.textContent === ${JSON.stringify(name)})`;
     const status = (phase: string, name = label) =>
       waitFor(
         `${name} ${phase}`,
@@ -250,6 +250,36 @@ it.runIf(live)(
       await status("connected");
       await catalog();
       await waitFor("one catalog entry after reconnecting", async () => (await rows()) === 1);
+
+      const connectionRow = (selector = "") =>
+        `[...document.querySelectorAll(".TableRow")].find((row) => row.textContent.includes(${JSON.stringify(label)}))${selector}`;
+      const connectionState = (state: string) =>
+        waitFor(`the connection ${state} in the catalog`, () =>
+          session.evaluate<boolean>(
+            `${connectionRow('?.querySelector(".SSHConnect-status")?.textContent')} === ${JSON.stringify(state)}`,
+          ),
+        );
+      const connectionList = "/catalog/ssh-connect.freelens-addons/SSHConnection";
+      await navigate(connectionList);
+      await connectionState("Connected");
+      expect(
+        await session.evaluate<string>(
+          `getComputedStyle(${connectionRow('.querySelector(".SSHConnect-status")')}, "::before").backgroundColor`,
+        ),
+      ).not.toBe("rgba(0, 0, 0, 0)");
+      await captureMetrics(session, "ssh-connect-category");
+      await session.evaluate(
+        `${connectionRow(`.querySelector('[data-testid^="icon-for-menu-actions-for-catalog-for-"]')`)}.click()`,
+      );
+      await activateMenu("Disconnect", "li.MenuItem");
+      await connectionState("Disconnected");
+      await session.evaluate(`${connectionRow('.querySelector(".TableCell")')}.click()`);
+      await waitFor(
+        "the cluster opened from its connection",
+        () => session.evaluate<boolean>(`location.pathname.startsWith("/cluster/ssh-connect-")`),
+        45_000,
+      );
+      await assertDevCluster(session, await clusterFrame(session));
 
       const path = `/api/v1/namespaces/${namespace}/pods?watch=true&sendInitialEvents=true&resourceVersionMatch=NotOlderThan`;
       const watch = await watchThroughGateway(path);

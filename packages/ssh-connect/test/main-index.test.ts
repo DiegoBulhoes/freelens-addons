@@ -18,13 +18,25 @@ const boundary = vi.hoisted(() => {
 
 vi.mock("@freelensapp/extensions", () => ({
   Common: {
+    logger: { error: vi.fn() },
     Catalog: {
+      CatalogCategory: class {},
+      CatalogEntity: class {
+        metadata: unknown;
+        spec: unknown;
+        status: unknown;
+        constructor(data: Record<string, unknown>) {
+          Object.assign(this, data);
+        }
+      },
+      categoryVersion: (name: string, entityClass: unknown) => ({ name, entityClass }),
       KubernetesCluster: class {
         constructor(public data: unknown) {}
       },
     },
   },
   Main: {
+    Catalog: { catalogCategories: { add: () => () => undefined } },
     LensExtension: class {
       name = "ssh-connect-test";
       getExtensionFileFolder = async () => boundary.folder;
@@ -58,6 +70,11 @@ class TestExtension extends SshConnectExtension {
     this.onDeactivate();
   }
 }
+
+/** The sources of clusters; the list of saved connections has its own. */
+const clusterSources = () => boundary.added.mock.calls.filter(([id]) => id !== "connections");
+const removedClusters = () =>
+  boundary.removed.mock.calls.map(([id]) => id).filter((id) => id !== "connections");
 
 const profile = { destination: "test-host", kubeconfig: "/configs/test" };
 const context = "development";
@@ -108,7 +125,7 @@ it("registers IPC handlers, forwards requests, and removes the connected catalog
   expect(invoke(channels.status, profile, context)).toEqual({ phase: "connecting" });
   child.stdout.write("ready\n");
   await expect(result).resolves.toEqual({ phase: "connected", message: undefined });
-  const call = boundary.added.mock.calls[0];
+  const call = clusterSources()[0];
   if (!call) throw new Error("Expected a catalog source");
   const [sourceId, entities] = call;
   expect(sourceId).toEqual(expect.any(String));
@@ -141,7 +158,7 @@ it("cleans up the probe and active connections on deactivation", async () => {
   const before = process.listeners("exit");
   extension.activateForTest();
   expect(process.listeners("exit")).toHaveLength(before.length + 2);
-  const probe = boundary.added.mock.calls[0];
+  const probe = clusterSources()[0];
   if (!probe) throw new Error("Expected the probe source");
   expect(probe[0]).toBe("catalog-probe");
   const probePath = probe[1][0].data.spec.kubeconfigPath as string;
@@ -152,15 +169,15 @@ it("cleans up the probe and active connections on deactivation", async () => {
   const connected = invoke(channels.connect, profile, context);
   child.stdout.write("ready\n");
   await connected;
-  const sourceId = boundary.added.mock.calls[1]?.[0];
+  const sourceId = clusterSources()[1]?.[0];
   extension.deactivateForTest();
   expect(child.stdin.writableEnded).toBe(true);
-  expect(boundary.removed.mock.calls.map(([id]) => id)).toEqual([sourceId, "catalog-probe"]);
+  expect(removedClusters()).toEqual([sourceId, "catalog-probe"]);
   expect(existsSync(probePath)).toBe(false);
   expect(process.listeners("exit")).toEqual(before);
   child.emit("close", 0);
   extension.deactivateForTest();
-  expect(boundary.removed).toHaveBeenCalledTimes(2);
+  expect(removedClusters()).toHaveLength(2);
 });
 
 it("disposes active connections when its exit listener runs", async () => {
@@ -175,7 +192,7 @@ it("disposes active connections when its exit listener runs", async () => {
   const connected = invoke(channels.connect, profile, context);
   child.stdout.write("ready\n");
   await connected;
-  const sourceId = boundary.added.mock.calls[0]?.[0];
+  const sourceId = clusterSources()[0]?.[0];
   listener?.call(process, 0);
   expect(child.stdin.writableEnded).toBe(true);
   expect(boundary.removed).toHaveBeenCalledWith(sourceId);
@@ -198,6 +215,40 @@ it("keeps the saved connections for the next activation", async () => {
     await expect(invoke(channels.load)).resolves.toEqual([
       { ...profile, context, name: "Testing" },
     ]);
+  } finally {
+    rmSync(boundary.folder, { recursive: true, force: true });
+  }
+});
+
+it("lists the saved connections in the catalog with their state", async () => {
+  boundary.folder = mkdtempSync(join(tmpdir(), "ssh-connect-main-"));
+  try {
+    extension = new TestExtension({} as ConstructorParameters<typeof TestExtension>[0]);
+    extension.activateForTest();
+    const items = boundary.added.mock.calls.find(([id]) => id === "connections")?.[1];
+    const shown = () =>
+      items.map((item: { metadata: { name: string }; status: { phase: string } }) => [
+        item.metadata.name,
+        item.status.phase,
+      ]);
+    await invoke(channels.save, [{ ...profile, context, name: "Testing" }]);
+    expect(shown()).toEqual([["Testing", "disconnected"]]);
+
+    const child = childProcess();
+    vi.mocked(createGateway).mockResolvedValue({ path: "/test/config", context });
+    const connected = invoke(channels.connect, profile, context, "Testing");
+    expect(shown()).toEqual([["Testing", "connecting"]]);
+    child.stdout.write("ready\n");
+    await connected;
+    expect(shown()).toEqual([["Testing", "connected"]]);
+    expect(clusterSources()[0]?.[1][0].data.metadata.uid).toBe(items[0].spec.clusterId);
+
+    child.emit("close", 255);
+    await vi.waitFor(() => expect(shown()).toEqual([["Testing", "failed"]]));
+    invoke(channels.disconnect, profile, context);
+    expect(shown()).toEqual([["Testing", "disconnected"]]);
+    await invoke(channels.save, []);
+    expect(shown()).toEqual([]);
   } finally {
     rmSync(boundary.folder, { recursive: true, force: true });
   }

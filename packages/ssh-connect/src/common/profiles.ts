@@ -10,6 +10,9 @@ export interface ConnectionStatus {
   message?: string;
 }
 
+/** The catalog's kind for a saved connection. */
+export const CONNECTIONS = { group: "ssh-connect.freelens-addons", kind: "SSHConnection" } as const;
+
 export const channels = {
   load: "ssh-connect:load",
   save: "ssh-connect:save",
