@@ -35,6 +35,12 @@ import json, sys
 sys.exit(0 if json.load(sys.stdin)["data"]["activeAlertmanagers"] else 1)'
 }
 
+# A custom range ends on a whole minute and is asked once, so its rate needs two samples by then.
+node_usage_by_minute() {
+  kubectl get --raw "${PROMETHEUS}/api/v1/query?query=rate(node_cpu_seconds_total%5B2m%5D)&time=$(($(date +%s) / 60 * 60))" \
+    | grep -q '"value":'
+}
+
 source rejections.sh
 
 ta_job() {
@@ -57,6 +63,7 @@ retry target_health serviceMonitor/monitoring/prom-self/0 up
 retry target_health serviceMonitor/monitoring/down-path/0 down
 retry target_health serviceMonitor/monitoring/kubelet/0 up
 retry target_health podMonitor/monitoring/node-exporter/0 up
+retry node_usage_by_minute
 retry target_health podMonitor/monitoring/kube-state-metrics/0 up
 retry target_health podMonitor/prom-apps/prom-pods/0 up
 retry target_health scrapeConfig/prom-apps/static-self up

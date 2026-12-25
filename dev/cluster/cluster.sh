@@ -76,10 +76,13 @@ apply_kustomized() { # [-n namespace] resource... < fields
   rm -rf "${dir}"
 }
 
-# Waits for each deployment in the namespace to roll out.
+# Waits for each deployment in the namespace to roll out, and first to exist: an operator creates some.
 wait_deploy() { # namespace deployment...
   local ns=$1; shift
-  for deployment in "$@"; do kubectl -n "${ns}" rollout status "deploy/${deployment}" --timeout=300s; done
+  for deployment in "$@"; do
+    kubectl -n "${ns}" wait --for=create "deploy/${deployment}" --timeout=300s
+    kubectl -n "${ns}" rollout status "deploy/${deployment}" --timeout=300s
+  done
 }
 
 # Local installs keep the report-dependent rollouts running after Make exits.
