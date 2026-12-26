@@ -102,7 +102,12 @@ jobs:
   ci:
     name: CI
     needs: bump
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/ci.yaml
+    with:
+      full: true
 
   release:
     name: Tag and publish tarballs

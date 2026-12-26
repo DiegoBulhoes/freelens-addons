@@ -28,6 +28,7 @@ echo 'Write suites are present for all six writable extensions'
 [[ "${1:-}" != --writes-only ]] || exit 0
 
 bash -n scripts/checks/host-smoke.sh
+bash -n scripts/checks/ci-scope.sh
 shopt -s nullglob
 for file in .github/workflows/*.yaml .github/workflows/*.yml; do
   workflow=$(docker run --rm -i "${YQ}" -o=json '.' <"${file}")
@@ -37,11 +38,12 @@ for file in .github/workflows/*.yaml .github/workflows/*.yml; do
   done <<<"${commands}"
   if [[ "${file}" == "${WORKFLOW}" ]]; then
     ci=${workflow}
+  elif [[ "${file}" == */release.yaml ]]; then
+    jq -e '.jobs.ci.with.full == true' <<<"${workflow}" >/dev/null || bad 'A release must run the full CI'
   fi
 done
 
 packages=$(printf '%s\n' packages/*/ | cut -d/ -f2)
-legs=$(jq -r '.jobs.e2e.strategy.matrix.leg[]' <<<"${ci}")
 entries=$(sed -nE '/^declare -A NEEDS=\($/,/\)[[:space:]]*$/ s/^[[:space:]]*\[([^]]+)\]=.*/\1/p' "${CLUSTER}")
 
 for name in ${packages}; do
@@ -50,7 +52,8 @@ for name in ${packages}; do
   [[ -s "packages/${name}/e2e/shared/pages-render.e2e.ts" ]] || bad "${name} has no pages-render suite"
 done
 
-[[ $(sort <<<"${legs}") == $(sort <<<"${packages}") ]] || bad 'CI matrix must include each package once'
+[[ $(FULL=true GITHUB_STEP_SUMMARY=/dev/null bash scripts/checks/ci-scope.sh 2>/dev/null | sed -n 's/^legs=//p' | jq -r '.[]' | sort) == $(sort <<<"${packages}") ]] ||
+  bad 'A full CI must test each package once'
 [[ $(sort <<<"${entries}") == $(sort <<<"${packages}") ]] || bad 'Cluster NEEDS map must include each package once'
 jq -e '
   .on.pull_request as $pr
@@ -59,10 +62,15 @@ jq -e '
     and ($pr | has("paths") | not)
     and (($pr["paths-ignore"] // []) | all(. == "**.md"))
     and ($e2e.env.PACKAGE == "${{ matrix.leg }}")
+    and ($e2e.strategy.matrix.leg == "${{ fromJSON(needs.lint.outputs.legs) }}")
+    and (.jobs.lint.outputs == {legs: "${{ steps.scope.outputs.legs }}", full: "${{ steps.scope.outputs.full }}"})
+    and ([.jobs.lint.steps[] | select(.id == "scope") | .env.FULL] == ["${{ inputs.full }}"])
+    and (.on.workflow_call.inputs.full.default == true)
+    and ([.jobs.smoke.if, .jobs["smoke-latest"].if] | all(. == "needs.lint.outputs.full == \u0027true\u0027"))
     and ([$e2e.steps[] | .run // empty] as $commands
       | ["make cluster PACKAGE=\"${PACKAGE}\"", "make e2e PACKAGE=\"${PACKAGE}\"", "make e2e-writes PACKAGE=\"${PACKAGE}\""]
       | all(. as $command | $commands | index($command) != null))
-' <<<"${ci}" >/dev/null || bad 'CI must run the three package targets and include workflow-only pull requests to main'
+' <<<"${ci}" >/dev/null || bad 'CI must run the three package targets, every job in a full run, and workflow-only pull requests to main'
 
 (( FAIL != 0 )) || echo 'Workflow syntax, package matrix and E2E selectors checked'
 exit "${FAIL}"

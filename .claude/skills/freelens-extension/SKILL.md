@@ -242,7 +242,7 @@ Diagrams, no screenshots, no cluster figures.
 - First e2e file: open every page, read something only data draws.
 - Then controls, contents, layout, a flow.
 - Layout: `designViolations` on every page; `dialogColourViolations` with each dialog open. Use the repository's copy or `harness/`.
-- E2E as a CI matrix (here: `leg:` in `.github/workflows/ci.yaml`): add the extension's leg. `scripts/checks/e2e-legs.sh` fails until the legs, `packages/` and the `--for` entries match.
+- E2E as a CI matrix: add the extension's leg. Here CI lists `packages/` itself, and `scripts/checks/e2e-legs.sh` fails until the `--for` entries match.
 - No harness: say so.
 
 ### 10. Prove a test fails

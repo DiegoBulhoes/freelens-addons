@@ -20,7 +20,7 @@ DEV     := $(COMPOSE) run --rm --no-deps -e FREELENS_DEBUG_PORT=$(DEBUG_PORT) $(
 # -C fails on a mistyped name; -r goes one package at a time (one window) and on past a failure.
 E2E_RUN := $(if $(PACKAGE),pnpm -C packages/$(PACKAGE) run,pnpm -r --no-bail --workspace-concurrency=1 run)
 
-.PHONY: up check cluster cluster-down e2e-freelens e2e e2e-writes
+.PHONY: up check image cluster cluster-down e2e-freelens e2e e2e-writes
 
 # Restart, not just rebuild: Freelens reloads on rebuild only a directory install, not the mounted extensions.
 up: .env
@@ -30,6 +30,7 @@ up: .env
 
 check:
 	bash scripts/checks/e2e-legs.sh
+	bash scripts/test/ci-scope.test.sh
 ifneq ($(CHECK),ci)
 	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s dev/cluster/fixtures/test
 	bash scripts/security/osv-direct.sh "$(OSV_SCANNER)"
@@ -41,6 +42,10 @@ ifneq ($(CHECK),ci)
 	bash scripts/checks/page-registrations.sh
 	bash scripts/security/verify-supply-chain.sh
 endif
+
+# On its own, so CI builds it while the cluster starts.
+image:
+	$(COMPOSE) build freelens
 
 cluster:
 	mkdir -p $(DEV_KUBECONFIG_DIR)

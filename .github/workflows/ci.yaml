@@ -5,8 +5,17 @@ on:
     branches: [main]
     paths-ignore:
       - "**.md"
-  workflow_dispatch: {}
-  workflow_call: {}
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Every extension, whatever changed"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -27,15 +36,29 @@ jobs:
     name: 1. Dependencies and lint
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      legs: ${{ steps.scope.outputs.legs }}
+      full: ${{ steps.scope.outputs.full }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
+          # Full history: the scope compares with an earlier commit.
+          fetch-depth: 0
           persist-credentials: false
       # Before any install runs a dependency's code (docs/general/security.md).
       - name: Vulnerable dependencies and malware
         run: bash scripts/security/osv-direct.sh "${OSV_SCANNER}"
+      - name: What the cluster jobs test
+        id: scope
+        env:
+          FULL: ${{ inputs.full }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/checks/ci-scope.sh >> "${GITHUB_OUTPUT}"
       - name: Node, from .nvmrc
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -51,6 +74,8 @@ jobs:
         run: bash scripts/checks/copy-design-standard.sh --check
       - name: E2E legs
         run: bash scripts/checks/e2e-legs.sh
+      - name: CI scope
+        run: bash scripts/test/ci-scope.test.sh
       - name: Page registrations
         run: bash scripts/checks/page-registrations.sh
       - name: Supply-chain policy
@@ -80,7 +105,7 @@ jobs:
 
   test:
     name: 3. Unit tests
-    needs: typecheck
+    needs: lint
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -103,7 +128,7 @@ jobs:
 
   build:
     name: 4. Build
-    needs: test
+    needs: lint
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -127,7 +152,7 @@ jobs:
 
   security:
     name: 5. Secrets and Dockerfiles
-    needs: build
+    needs: lint
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -151,7 +176,7 @@ jobs:
 
   image:
     name: 6. Freelens image
-    needs: security
+    needs: lint
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -179,13 +204,14 @@ jobs:
 
   e2e:
     name: 7. Freelens 2.0.0 E2E, ${{ matrix.leg }}
-    needs: image
+    needs: [lint, typecheck, test, build, security, image]
+    if: needs.lint.outputs.legs != '[]'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        leg: [argocd, cert-manager, cluster-groups, cnpg, mongodb, opentelemetry, prometheus, redis, ssh-connect, trivy]
+        leg: ${{ fromJSON(needs.lint.outputs.legs) }}
     env:
       PACKAGE: ${{ matrix.leg }}
     steps:
@@ -277,7 +303,8 @@ jobs:
 
   smoke:
     name: 8. Freelens 2.0.0 smoke, every extension on the full seed
-    needs: e2e
+    needs: [lint, typecheck, test, build, security, image]
+    if: needs.lint.outputs.full == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -295,8 +322,8 @@ jobs:
           env | grep -E '^(PROJECT|K3S_PORT|DEBUG_PORT|VNC_PORT|NOVNC_PORT|DEV_KUBECONFIG_DIR|USER_UID|USER_GID)=' >> .env || true
           kubectl version --client
 
-      - name: Start the dev cluster
-        run: make cluster
+      - name: Start the dev cluster and build the Freelens image
+        run: make -j2 cluster image
 
       - name: Extension pages and Collector-to-monitor navigation
         run: make e2e FILES="pages-render collector-monitor"
@@ -316,7 +343,8 @@ jobs:
 
   smoke-latest:
     name: 9. Latest stable Freelens smoke, every extension on the full seed
-    needs: e2e
+    needs: [lint, typecheck, test, build, security, image]
+    if: needs.lint.outputs.full == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:

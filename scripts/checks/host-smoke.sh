@@ -24,12 +24,13 @@ sed -i "s|^KUBECONFIG_PATH=.*|KUBECONFIG_PATH=${KUBECONFIG_PATH}|; s|^USER_UID=.
 
 env | grep -E '^(PROJECT|K3S_PORT|DEBUG_PORT|VNC_PORT|NOVNC_PORT|DEV_KUBECONFIG_DIR)=' >> .env
 
-make cluster
+host=(FREELENS_IMAGE="${PROJECT:-freelens-addons}-ci/freelens" FREELENS_VERSION="${FREELENS_VERSION}"
+  FREELENS_SHA256="${FREELENS_SHA256}" FREELENS_CHANNEL="${FREELENS_CHANNEL:-stable}")
+make -j2 cluster image "${host[@]}"
 report=".host-smoke-$$.json"
 trap 'rm -f packages/*/"${report}"' EXIT
 status=0
-make e2e FREELENS_IMAGE="${PROJECT:-freelens-addons}-ci/freelens" FREELENS_VERSION="${FREELENS_VERSION}" FREELENS_SHA256="${FREELENS_SHA256}" \
-  FREELENS_CHANNEL="${FREELENS_CHANNEL:-stable}" FILES="pages-render collector-monitor --reporter=default --reporter=json --outputFile=${report}" || status=$?
+make e2e "${host[@]}" FILES="pages-render collector-monitor --reporter=default --reporter=json --outputFile=${report}" || status=$?
 
 for package in packages/*/; do
   if [[ ! -f "${package}${report}" ]]; then

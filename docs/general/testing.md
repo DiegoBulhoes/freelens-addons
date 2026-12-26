@@ -135,25 +135,37 @@ The jobs below are configured in the workflow; their configuration alone does no
 
 ```mermaid
 flowchart LR
-  L["1. Dependencies and lint"] --> T["2. Typecheck"] --> U["3. Unit tests"] --> B["4. Build"]
-  B --> S["5. Secrets and Dockerfiles"] --> I["6. Freelens image"]
-  I --> E["7. End-to-end<br/>one runner and k3s per extension"]
-  E --> X["8. Freelens 2.0.0 smoke<br/>every extension, full seed"]
-  E --> Y["9. Latest stable Freelens smoke<br/>every extension, full seed"]
+  L["1. Dependencies and lint"] --> T["2. Typecheck"] & U["3. Unit tests"] & B["4. Build"] & S["5. Secrets and Dockerfiles"] & I["6. Freelens image"]
+  T & U & B & S & I --> W{"What changed?"}
+  W -->|extensions| E["7. End-to-end<br/>those extensions,<br/>one runner and k3s each"]
+  W -->|anything else,<br/>release or full| F["7. End-to-end<br/>every extension"] & X["8. Freelens 2.0.0 smoke<br/>every extension, full seed"] & Y["9. Latest stable Freelens smoke<br/>every extension, full seed"]
 ```
 
-- **1 to 6:** checks, unit tests, build, scans and the Freelens image.
-- **7:** one leg per extension: `make cluster`, `make e2e` and `make e2e-writes` with its `PACKAGE`.
+- **1 to 6:** checks, unit tests, build, scans and the Freelens image, always for every extension.
+  1 goes first: it looks for malware before any install. The others run at once.
+- **7:** one leg per extension in scope: `make cluster`, `make e2e` and `make e2e-writes` with its `PACKAGE`.
   The SSH Connect leg runs the catalog registration suite without starting k3s or Freelens.
   A failing leg does not cancel the others.
-- **8 and 9:** each host opens every extension's sidebar pages on the full seed. The
+- **8 and 9:** only in a full run, beside 7. Each host opens every extension's sidebar pages on the full seed. The
   `pages-render` suites check rendered content and renderer errors. The SSH Connect smoke result
   covers catalog registration in the test process. Each CI build tests the pinned host and resolves the latest stable host from the official
   GitHub release. The second job verifies the Linux amd64 package against the release asset's
   SHA-256 digest and records the exact version and each extension's result.
 
+`scripts/checks/ci-scope.sh` decides what 7 to 9 test:
+
+| Run | Compared with |
+|-----|---------------|
+| Pull request | The branch it goes into |
+| By hand | The nearest commit CI passed on by hand, or the last release |
+| By hand with **full**, or a release | Nothing: every extension |
+
+A change under `packages/<name>/` tests that extension, and any whose e2e suites import its helpers; Markdown tests none; any other file tests
+everything, as does a comparison it cannot make. A failed run is not a base, so what it covered is
+tested again. A partial run does not show one extension breaking another: a full one does.
+
 `scripts/checks/e2e-legs.sh` checks the workflow YAML and shell syntax, the suite commands, and
-whether the matrix, `packages/` and the `NEEDS` map in `dev/cluster/cluster.sh` list the same
+whether a full run, `packages/` and the `NEEDS` map in `dev/cluster/cluster.sh` list the same
 extensions. It requires the write script, configuration and tests for each writable extension.
 
 `dev/act/run.sh` runs the workflow through [act](https://github.com/nektos/act) on a copy of the tree,

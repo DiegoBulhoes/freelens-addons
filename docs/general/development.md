@@ -44,10 +44,10 @@ scaffolds the package, tests, fixtures, docs page and e2e suite. Then:
 
 1. Run `pnpm install --fix-lockfile` in the container. A plain install leaves the peers unresolved.
 2. Add its component under `dev/cluster/components/<name>/`, and to `COMPONENTS` and `NEEDS` in
-   `dev/cluster/cluster.sh` ([dev/cluster/README.md](../../dev/cluster/README.md)).
-3. Add its leg to the `e2e` matrix in `.github/workflows/ci.yaml`.
-4. Run `make up`, then `make check`.
-5. Run its leg alone: `JOB=e2e LEG=<name> dev/act/run.sh` ([testing](testing.md#in-ci)).
+   `dev/cluster/cluster.sh` ([dev/cluster/README.md](../../dev/cluster/README.md)). CI finds the
+   package by itself.
+3. Run `make up`, then `make check`.
+4. Run its leg alone: `JOB=e2e LEG=<name> dev/act/run.sh` ([testing](testing.md#in-ci)).
 
 ## When the extension does not appear
 
@@ -78,7 +78,7 @@ Run `make check` and `bash scripts/security/scan.sh`. CI runs them again on ever
 | `freelens-first-party-only` (build) | Remove the npm import; see [security](security.md#vulnerabilities) |
 | `osv-direct.sh` | Malware or a vulnerability in a version chosen here; see [security](security.md#vulnerabilities) |
 | `copy-design-standard.sh --check` | Edit the standard's `design.css` in the skill templates, then run `bash scripts/checks/copy-design-standard.sh` |
-| `e2e-legs.sh` | `packages/`, the `NEEDS` entries and the CI legs do not name the same extensions |
+| `e2e-legs.sh` | `packages/`, the `NEEDS` entries and what a full CI tests do not name the same extensions |
 | `page-registrations.sh` | A `Page` is a bare component or an `observer`, so it never mounts; write `Page: (props: Common.Types.PageComponentProps) => <X {...props} />` |
 | Coverage | Add a case for the new branch; never lower the threshold ([testing](testing.md)) |
 | `verify-supply-chain.sh` | A supply-chain control was weakened. Fix the cause |

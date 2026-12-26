@@ -13,8 +13,8 @@ export DEV_KUBECONFIG_DIR=${ROOT}/k3s
 export KUBECONFIG_PATH=${DEV_KUBECONFIG_DIR}/kubeconfig.yaml HOME=${ROOT}/home
 
 # Read first, so a mistyped LEG fails before jobs 1–6 run; every copy is made from this tree.
-LEGS=$(sed -nE 's/^ +leg: \[(.*)\]$/\1/p' /repo/.github/workflows/ci.yaml | tr -d ' ' | tr ',' ' ')
-[[ -n "${LEGS}" ]] || { echo "no leg list in ci.yaml" >&2; exit 1; }
+LEGS=$(printf '%s\n' /repo/packages/*/package.json | cut -d/ -f4 | paste -sd ' ')
+MATRIX="[${LEGS// /, }]"
 if [[ -n "${LEG:-}" ]]; then
   [[ " ${LEGS} " == *" ${LEG} "* ]] || { echo "no leg ${LEG}; the legs are: ${LEGS}" >&2; exit 1; }
   LEGS=${LEG}
@@ -30,8 +30,9 @@ fresh_copy() {
   git -C /repo ls-files -z -co --exclude-standard --deduplicate \
     | tar -C /repo --null --ignore-failed-read -T - -cf - | tar -C "${SRC}" -xf -
   tar -C /repo -cf - .git | tar -C "${SRC}" -xf -
-  # act checks out the working tree only when a checkout names no ref.
-  sed -e '/^    needs: /d' -e '/^          ref: \${{ github\.ref }}$/d' \
+  # act checks out the working tree only when a checkout names no ref. Jobs run one at a time, so
+  # what lint decides for the others is not there: every leg and both smokes are.
+  sed -e '/^    needs: /d' -e '/^    if: /d' -e "s/^        leg: .*/        leg: ${MATRIX}/" -e '/^          ref: \${{ github\.ref }}$/d' \
     "${SRC}/.github/workflows/ci.yaml" >"${ROOT}/ci-act.yaml"
 }
 
