@@ -30,8 +30,8 @@ flowchart LR
 
 1. In the catalog, open **Clusters** and press **Manage groups**, above the list. The same screen is
    in Preferences, under `@freelens-addons/cluster-groups`, and **+** has **Add cluster group**.
-2. Type a name, choose a color and select the group's clusters. **Find a cluster** narrows the list, and **Select
-   all found** takes what it left.
+2. Type a name, choose a color and select the group's clusters. **Find a cluster** narrows the list,
+   and **Select all found** takes what it left.
 3. Press **Save**.
 
 The pencil changes a group's name, color or clusters, and the bin removes the group.
@@ -43,8 +43,9 @@ For one cluster, choose **Set group** in its **⋮** menu. An empty field takes 
 | Feature | Note |
 |---------|------|
 | Group bar | Appears with the first group. A chip per group with its number of clusters, and one for those in no group. Press one to see only its clusters |
-| Groups category | In the catalog's menu, each group with its clusters. Press one to see its clusters; **Add to Hotbar**, in its **⋮** menu, pins it. A renamed group is pinned again |
-| Color | Marks the group everywhere. One nobody chose a color for gets one from its name |
+| Groups category | In the catalog's menu, each group with its clusters. Press one to see its clusters; its **⋮** menu edits it, or pins it with **Add to Hotbar** |
+| Pinned groups | A renamed group has to be pinned again. The icon of a renamed or removed one stays, gray, until you take it off the hotbar |
+| Color | Marks the group everywhere. One nobody chose a color for gets the least used |
 | One group each | Selecting a cluster that is in another group moves it |
 | Sorting | Press the **Group** title. By group, then by name. Clusters without a group come last, or first in descending order |
 | Search | The catalog's own search also matches the group |

@@ -25,16 +25,18 @@ it("lists each group with its clusters, those in no group last", () => {
   expect(
     listed.map(({ name, clusters }) => [name, clusters.map((each) => each.getName())]),
   ).toEqual([
+    ["Old", []],
     ["Prod", ["b", "c"]],
     ["Staging", ["a"]],
     ["", ["d"]],
   ]);
-  expect(byGroup(groups, [])).toEqual([]);
+  expect(byGroup({}, [])).toEqual([]);
 });
 
-it("narrows to a group only while it has a cluster", () => {
-  const listed = byGroup({ a: "Prod" }, [cluster("a"), cluster("b")]);
+it("narrows to a group while it exists, though none of its clusters is listed", () => {
+  const listed = byGroup({ a: "Prod", away: "Remote" }, [cluster("a"), cluster("b")]);
   expect(shownGroup("Prod", listed)).toBe("Prod");
+  expect(shownGroup("Remote", listed)).toBe("Remote");
   expect(shownGroup("", listed)).toBe("");
   expect(shownGroup("Old", listed)).toBeUndefined();
   expect(shownGroup(undefined, listed)).toBeUndefined();

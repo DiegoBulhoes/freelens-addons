@@ -20,7 +20,7 @@ on its own.
 
 ## Tested Freelens versions
 
-The local smoke tests passed on **Freelens 2.0.0** and **2.1.0**. CI is configured to test
+The local smoke tests passed on **Freelens 2.0.0**, **2.1.0** and **2.2.0**. CI is configured to test
 the pinned version (2.0.0) and the latest stable release on each build.
 See [Compatibility](docs/general/distribution.md#compatibility) for the test scope.
 

@@ -1,4 +1,4 @@
-import { COLOURS, type Colour, type Colours, colourOf, readColours } from "./colours";
+import { COLOURS, type Colour, type Colours, colourOf, completeColours } from "./colours";
 
 export const channels = { load: "groups:load", set: "groups:set" } as const;
 
@@ -12,7 +12,11 @@ export const MAX_NAME = 40;
 
 export function readGroupName(value: unknown): string {
   if (typeof value !== "string") throw new Error("The group's name must be text.");
-  const name = value.replace(/\s+/g, " ").trim();
+  // Half an emoji, as a cut paste leaves, has no place in the group's uid.
+  const name = value
+    .replace(/\p{Surrogate}/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (name.length > MAX_NAME) {
     throw new Error(`The group's name can have up to ${MAX_NAME} characters.`);
   }
@@ -37,21 +41,19 @@ export function readSaved(text: string): Saved {
   }
   if (!isRecord(value)) return { groups: {}, colours: {} };
   // The first files had only the groups, at the top.
-  const groups = isRecord(value.groups) ? value.groups : value;
-  const colours = isRecord(value.colours) ? readColours(value.colours) : {};
-  return {
-    groups: Object.fromEntries(
-      Object.entries(groups).flatMap(([uid, group]) => {
-        try {
-          const name = readGroupName(group);
-          return name ? [[uid, name]] : [];
-        } catch {
-          return [];
-        }
-      }),
-    ),
-    colours,
-  };
+  const entries = isRecord(value.groups) ? value.groups : value;
+  const groups = Object.fromEntries(
+    Object.entries(entries).flatMap(([uid, group]) => {
+      try {
+        const name = readGroupName(group);
+        return name ? [[uid, name]] : [];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  const colours = isRecord(value.colours) ? value.colours : {};
+  return { groups, colours: completeColours(colours, groupNames(groups)) };
 }
 
 /** The new group of each cluster to change, by uid; empty takes it out of its group. */
@@ -80,11 +82,7 @@ export function withSaved(saved: Saved, changes: Groups, colour?: Colour): Saved
   if (colour) {
     for (const name of Object.values(changes)) if (name) colours[name.toLowerCase()] = colour;
   }
-  const used = new Set(Object.values(groups).map((name) => name.toLowerCase()));
-  return {
-    groups,
-    colours: Object.fromEntries(Object.entries(colours).filter(([name]) => used.has(name))),
-  };
+  return { groups, colours: completeColours(colours, groupNames(groups)) };
 }
 
 /** Members the catalog does not list now, as a disconnected one, follow the group's new name. */

@@ -27,10 +27,11 @@ are for Freelens 1.10.
 |---------------|------------|
 | 2.0.0 | Local `make e2e` smoke passed |
 | 2.1.0 | Local `make e2e` smoke passed |
+| 2.2.0 | Local `make e2e` smoke passed |
 
 The smoke covers the selected page-rendering and Collector-to-monitor suites, plus SSH Connect's
 catalog registration. It does not establish compatibility for every feature. Each CI build tests the pinned host and the latest official stable release. The table records local runs.
-See [testing](testing.md#local-smoke-on-both-supported-hosts) for the commands and scope.
+See [testing](testing.md#local-smoke-on-the-supported-hosts) for the commands and scope.
 
 The other versions below are those the dev cluster installs and the E2E suites drive.
 

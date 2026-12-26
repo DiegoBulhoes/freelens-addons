@@ -25,21 +25,26 @@ export function readColour(value: unknown): Colour | undefined {
   return value;
 }
 
-export function readColours(value: unknown): Colours {
-  return Object.fromEntries(
-    Object.entries(value ?? {}).filter((entry): entry is [string, Colour] => isColour(entry[1])),
+/** The colour the fewest groups have, the first of the list among equals. */
+export function freeColour(colours: Colours): Colour {
+  const used = Object.values(colours);
+  const uses = (colour: Colour) => used.filter((each) => each === colour).length;
+  return colourNames.reduce((best, each) => (uses(each) < uses(best) ? each : best));
+}
+
+/** The colours of these groups only, with a free one for each that has none. */
+export function completeColours(value: object, names: string[]): Colours {
+  const keys = names.map((name) => name.toLowerCase());
+  const colours: Colours = Object.fromEntries(
+    Object.entries(value).filter(([key, colour]) => keys.includes(key) && isColour(colour)),
   );
+  for (const key of keys) {
+    if (!Object.hasOwn(colours, key)) colours[key] = freeColour(colours);
+  }
+  return colours;
 }
 
-/** A group nobody chose a colour for always gets the same one, from its name. */
-export function colourOf(colours: Colours, name: string): Colour {
+export const colourOf = (colours: Colours, name: string): Colour => {
   const key = name.toLowerCase();
-  const sum = [...key].reduce((total, letter) => (total * 31 + letter.charCodeAt(0)) % 9973, 7);
-  return colours[key] ?? (colourNames[sum % colourNames.length] as Colour);
-}
-
-/** The first colour no group has. */
-export function freeColour(colours: Colours, names: string[]): Colour {
-  const used = names.map((name) => colourOf(colours, name));
-  return colourNames.find((each) => !used.includes(each)) ?? "blue";
-}
+  return Object.hasOwn(colours, key) ? (colours[key] as Colour) : "blue";
+};

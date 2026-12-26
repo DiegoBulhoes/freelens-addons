@@ -12,7 +12,7 @@ description: "Unit tests on real cluster objects, the end-to-end suite, fixtures
 - [Unit tests](#unit-tests)
 - [End-to-end](#end-to-end)
 - [Real writes](#real-writes)
-- [Local smoke on both supported hosts](#local-smoke-on-both-supported-hosts)
+- [Local smoke on the supported hosts](#local-smoke-on-the-supported-hosts)
 - [In CI](#in-ci)
 - [Fixtures](#fixtures)
 - [Rules](#rules)
@@ -91,10 +91,10 @@ flowchart LR
 Each extension's page lists its writes; Trivy and Prometheus have none. CloudNativePG's
 volume-snapshot backups have unit tests only: the dev k3s has no VolumeSnapshotClass.
 
-## Local smoke on both supported hosts
+## Local smoke on the supported hosts
 
 Use one dev k3s and Freelens window exclusively for the sequence. Start with the
-full seed, including Trivy's completed reports. Run the two hosts in order so
+full seed, including Trivy's completed reports. Run the hosts in order so
 that the suites share the same seed and each starts with a fresh Freelens
 container. Leave `PACKAGE` unset.
 
@@ -105,6 +105,9 @@ make e2e FREELENS_VERSION=2.0.0 \
   FILES="pages-render collector-monitor"
 make e2e FREELENS_VERSION=2.1.0 \
   FREELENS_SHA256=821b32bb18eccd06a4b5a3a7f5d503e3ef4bd17e4b41e82317e5379efbac0baf \
+  FILES="pages-render collector-monitor"
+make e2e FREELENS_VERSION=2.2.0 \
+  FREELENS_SHA256=7d02288ca5f3524caf5b9d0f9e381d74dfcaa2210263b789130012bf5cefff51 \
   FILES="pages-render collector-monitor"
 ```
 
@@ -120,7 +123,7 @@ The local smoke in #28 passed on both Freelens 2.0.0 and 2.1.0 using these
 `make e2e` selections. The suites cover page rendering and Collector-to-monitor
 navigation; SSH Connect checks catalog registration in the test process. Earlier
 attempts failed before the successful reruns. These results describe local runs,
-not GitHub Actions runs.
+not GitHub Actions runs. A later local run, with Cluster Groups included, passed on 2.0.0 and 2.2.0.
 
 ## In CI
 

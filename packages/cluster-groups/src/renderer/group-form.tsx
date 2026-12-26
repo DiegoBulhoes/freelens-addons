@@ -4,7 +4,6 @@ import { COLOURS, type Colour, colourNames, colourOf, freeColour } from "../comm
 import {
   type Groups,
   groupChanges,
-  groupNames,
   MAX_NAME,
   matchingName,
   readGroupName,
@@ -27,7 +26,7 @@ export function GroupForm(props: {
   const id = useId();
   const [name, setName] = useState(edited ?? "");
   const [colour, setColour] = useState(() =>
-    edited === undefined ? freeColour(colours, groupNames(groups)) : colourOf(colours, edited),
+    edited === undefined ? freeColour(colours) : colourOf(colours, edited),
   );
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(

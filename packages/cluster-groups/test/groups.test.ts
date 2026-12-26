@@ -14,6 +14,8 @@ import {
 
 it("trims a name and refuses one that is not text or is too long", () => {
   expect(readGroupName("  Client \n A ")).toBe("Client A");
+  expect(readGroupName("Lab \ud83d")).toBe("Lab");
+  expect(readGroupName("Lab 🚀")).toBe("Lab 🚀");
   expect(() => readGroupName(undefined)).toThrow("must be text");
   expect(readGroupName("a".repeat(MAX_NAME))).toHaveLength(MAX_NAME);
   expect(() => readGroupName("a".repeat(MAX_NAME + 1))).toThrow(`up to ${MAX_NAME}`);
@@ -22,7 +24,10 @@ it("trims a name and refuses one that is not text or is too long", () => {
 it("reads what it can of a damaged file, and a first one with only the groups", () => {
   const none = { groups: {}, colours: {} };
   for (const text of ["{", "null", "[]", '"text"']) expect(readSaved(text)).toEqual(none);
-  expect(readSaved('{"a":"Prod","b":3,"c":" "}')).toEqual({ groups: { a: "Prod" }, colours: {} });
+  expect(readSaved('{"a":"Prod","b":3,"c":" "}')).toEqual({
+    groups: { a: "Prod" },
+    colours: { prod: "blue" },
+  });
   expect(readSaved('{"groups":{"a":"Prod"},"colours":{"prod":"red","x":"?"}}')).toEqual({
     groups: { a: "Prod" },
     colours: { prod: "red" },

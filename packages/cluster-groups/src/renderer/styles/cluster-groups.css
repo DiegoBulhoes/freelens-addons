@@ -56,3 +56,9 @@
   padding: 2px;
   border-color: var(--textColorPrimary);
 }
+
+.ClusterGroups-members {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

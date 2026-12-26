@@ -1,5 +1,5 @@
 import type { Renderer } from "@freelensapp/extensions";
-import type { Groups } from "../common/groups";
+import { type Groups, groupNames } from "../common/groups";
 
 type Category = NonNullable<ReturnType<typeof Renderer.Catalog.catalogCategories.getForGroupKind>>;
 
@@ -23,12 +23,12 @@ export interface ClusterGroup<Entity> {
   clusters: Entity[];
 }
 
-/** Each group in use with its clusters, by name; those in no group last. */
+/** Each group with its clusters in the catalog, by name, though none; those in no group last. */
 export function byGroup<Entity extends NamedEntity>(
   groups: Groups,
   entities: Entity[],
 ): ClusterGroup<Entity>[] {
-  const found = new Map<string, Entity[]>();
+  const found = new Map<string, Entity[]>(groupNames(groups).map((name) => [name, []]));
   for (const entity of entities) {
     const name = groups[entity.getId()] ?? "";
     found.set(name, [...(found.get(name) ?? []), entity]);
@@ -41,7 +41,7 @@ export function byGroup<Entity extends NamedEntity>(
     .sort((a, b) => Number(!a.name) - Number(!b.name) || a.name.localeCompare(b.name));
 }
 
-/** A group whose last cluster left it is gone, so the catalog shows every cluster again. */
+/** A group removed or renamed is gone, so the catalog shows every cluster again. */
 export function shownGroup(
   chosen: string | undefined,
   groups: ClusterGroup<unknown>[],

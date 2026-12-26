@@ -39,7 +39,11 @@ const members = (group: NamedEntity) =>
 
 const MembersCell = observer(({ group }: { group: NamedEntity }) => {
   const names = members(group);
-  return <span title={names.join(", ")}>{names.join(", ")}</span>;
+  return (
+    <span className="ClusterGroups-members" title={names.join(", ")}>
+      {names.join(", ")}
+    </span>
+  );
 });
 
 const GroupCell = observer(({ uid }: { uid: string }) => {
