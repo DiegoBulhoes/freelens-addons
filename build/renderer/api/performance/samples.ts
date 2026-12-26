@@ -26,7 +26,12 @@ export interface Reading {
   divisor?: number;
   observedAt?: number;
   allocation?: Allocation;
-  state?: "Disabled" | "Access denied" | "Collection delayed" | "Unavailable";
+  state?:
+    | "Disabled"
+    | "Access denied"
+    | "Collection delayed"
+    | "Not enough free memory"
+    | "Unavailable";
 }
 
 export interface Snapshot {

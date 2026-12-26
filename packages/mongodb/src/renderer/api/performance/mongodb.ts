@@ -67,11 +67,29 @@ try {
 }
 `;
 
+/** mongosh takes some 150 MB of mongod's own memory limit, and going over it kills the database. */
+const WITH_ROOM = `
+exec 9>/tmp/freelens-mongosh.lock
+flock -w 8 9
+v2=/sys/fs/cgroup/memory
+v1=/sys/fs/cgroup/memory/memory
+for files in "$v2.max $v2.current $v2.stat" "$v1.limit_in_bytes $v1.usage_in_bytes $v1.stat"; do
+  [ -r "\${files%% *}" ] || continue
+  awk '
+    FILENAME ~ /(max|limit_in_bytes)$/ { limit = $1 }
+    FILENAME ~ /(current|usage_in_bytes)$/ { used = $1 }
+    $1 ~ /^(in)?active_file$/ { cache += $2 }
+    END { exit limit != "max" && limit - used + cache < 200e6 }
+  ' $files || { echo '{"lowMemory":true}'; exit 0; }
+done
+`;
+
 type Probe = {
   values?: unknown[];
   epoch?: number;
   role?: string;
   unavailable?: boolean;
+  lowMemory?: boolean;
   denied?: boolean;
 };
 
@@ -90,6 +108,12 @@ export function mongoReadings(target: string, probe?: Probe, state?: Reading["st
   }));
 }
 
+function stateOf(probe: Probe): Reading["state"] {
+  if (probe.lowMemory) return "Not enough free memory";
+  if (probe.denied) return "Access denied";
+  return probe.unavailable ? "Unavailable" : undefined;
+}
+
 async function readMongo(row: ReplicaSetRow, pod: string, denied: boolean) {
   if (denied) return mongoReadings(pod, undefined, "Access denied");
   try {
@@ -103,18 +127,14 @@ async function readMongo(row: ReplicaSetRow, pod: string, denied: boolean) {
     const output = await execIn(namespace, pod, "mongod", [
       "sh",
       "-ec",
-      `HOME=/tmp exec mongosh --norc --quiet${flags} "$@"`,
+      `${WITH_ROOM}HOME=/tmp exec mongosh --norc --quiet${flags} "$@"`,
       "mongosh",
       uri,
       "--eval",
       PROBE,
     ]);
     const probe = JSON.parse(output.trim()) as Probe;
-    return mongoReadings(
-      pod,
-      probe,
-      probe.denied ? "Access denied" : probe.unavailable ? "Unavailable" : undefined,
-    );
+    return mongoReadings(pod, probe, stateOf(probe));
   } catch (error) {
     return mongoReadings(pod, undefined, collectionState(error));
   }
