@@ -13,8 +13,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # JOB=smoke-latest under act supplies its own dedicated project, ports and kubeconfig directory.
 export DEV_KUBECONFIG_DIR="${DEV_KUBECONFIG_DIR:-/tmp/freelens-addons-k3s}"
 export KUBECONFIG_PATH="${DEV_KUBECONFIG_DIR}/kubeconfig.yaml"
-USER_UID=$(id -u)
-USER_GID=$(id -g)
+# act's job runs as root and passes the host user; the image cannot be built for uid 0.
+USER_UID=${USER_UID:-$(id -u)}
+USER_GID=${USER_GID:-$(id -g)}
 export USER_UID USER_GID
 printf '## Freelens v%s (%s)\n\n' "${FREELENS_VERSION}" "${FREELENS_CHANNEL:-stable}" | tee -a "${GITHUB_STEP_SUMMARY}"
 
