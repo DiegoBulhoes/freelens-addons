@@ -35,11 +35,11 @@ check_triggers() { # ci-json
 }
 
 check_extension_legs() { # ci-json
-  require "$1" '.jobs.e2e
+  require "$1" '.jobs["_7-e2e"]
     | .env.PACKAGE == "${{ matrix.leg }}"
       and .strategy.matrix.leg == "${{ fromJSON(needs.lint.outputs.legs) }}"' \
     "CI's end-to-end legs must come from the scope"
-  require "$1" '[.jobs.e2e.steps[].run // empty] as $commands
+  require "$1" '[.jobs["_7-e2e"].steps[].run // empty] as $commands
     | ["cluster", "e2e", "e2e-writes"]
     | all("make \(.) PACKAGE=\"${PACKAGE}\"" as $command | $commands | index($command) != null)' \
     "each leg must run make cluster, make e2e and make e2e-writes with its PACKAGE"

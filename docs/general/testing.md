@@ -137,8 +137,8 @@ The jobs below are configured in the workflow; their configuration alone does no
 flowchart LR
   L["1. Dependencies and lint"] --> T["2. Typecheck"] --> U["3. Unit tests"] --> B["4. Build"] --> S["5. Secrets and Dockerfiles"] --> I["6. Freelens image"]
   I --> W{"What changed?"}
-  W -->|extensions| E["7. End-to-end<br/>those extensions,<br/>one runner and k3s each"]
-  W -->|anything else,<br/>release or full| F["7. End-to-end<br/>every extension"] & X["8. Freelens 2.0.0 smoke<br/>every extension, full seed"] & Y["9. Latest stable Freelens smoke<br/>every extension, full seed"]
+  W -->|extensions| E["7. Each changed extension alone<br/>all its tests, own runner and k3s"]
+  W -->|anything else,<br/>release or full| F["7. Each extension alone<br/>all its tests, own runner and k3s"] & X["8. All extensions together<br/>Freelens 2.0.0, full seed"] & Y["9. All extensions together<br/>latest stable Freelens, full seed"]
 ```
 
 - **1 to 6:** checks, unit tests, build, scans and the Freelens image, always for every extension.

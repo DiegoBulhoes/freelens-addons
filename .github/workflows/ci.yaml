@@ -201,8 +201,9 @@ jobs:
               --scanners vuln \
               freelens-addons/freelens:ci
 
-  e2e:
-    name: 7. Freelens 2.0.0 E2E, ${{ matrix.leg }}
+  # GitHub titles the matrix box with this id, which cannot start with a digit.
+  _7-e2e:
+    name: 7. ${{ matrix.leg }} alone, all its tests, Freelens 2.0.0
     needs: [lint, image]
     if: needs.lint.outputs.legs != '[]'
     runs-on: ubuntu-26.04
@@ -301,7 +302,7 @@ jobs:
           dev/cluster/cluster.sh kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -80 || true
 
   smoke:
-    name: 8. Freelens 2.0.0 smoke, every extension on the full seed
+    name: 8. All extensions together, Freelens 2.0.0 (oldest supported)
     needs: [lint, image]
     if: needs.lint.outputs.full == 'true'
     runs-on: ubuntu-26.04
@@ -341,7 +342,7 @@ jobs:
           dev/cluster/cluster.sh kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -80 || true
 
   smoke-latest:
-    name: 9. Latest stable Freelens smoke, every extension on the full seed
+    name: 9. All extensions together, latest stable Freelens
     needs: [lint, image]
     if: needs.lint.outputs.full == 'true'
     runs-on: ubuntu-26.04

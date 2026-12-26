@@ -79,14 +79,14 @@ run_e2e() {
     echo "==> e2e, leg ${leg}"
     # Before run_job's fresh copy, which drops any .env make writes; act would pass it to every step.
     remove_setup
-    run_job e2e --matrix "leg:${leg}"
+    run_job _7-e2e --matrix "leg:${leg}"
   done
 }
 
 # A fresh copy per job, or --bind hands one job's node_modules to the next.
 run() {
   case "$1" in
-    e2e) run_e2e ;;
+    e2e|_7-e2e) run_e2e ;;
     # After the legs: it must not inherit the last one's cluster.
     smoke|smoke-latest) remove_setup; run_job "$1" ;;
     *) run_job "$1" ;;
