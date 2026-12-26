@@ -49,7 +49,7 @@ pnpm runs a dependency's install scripts only when `allowBuilds` sets it to `tru
 | What | How |
 |------|-----|
 | Container and scanner images | `sha256` digest |
-| Freelens `.deb` | `sha256sum -c` against a committed checksum; bump `FREELENS_SHA256` with `FREELENS_VERSION` for stable hosts. The latest stable smoke checks against the official release asset digest resolved for that run |
+| Freelens `.deb` | `sha256sum -c` against a committed checksum; bump `FREELENS_SHA256` with `FREELENS_VERSION` for stable hosts. CI's latest stable job checks against the official release asset digest resolved for that run |
 | pnpm | `packageManager` with corepack's integrity hash |
 | GitHub Actions | Commit SHA; only `actions/checkout` and `actions/setup-node`, with `persist-credentials: false` |
 | Node | Copied from the official image; no downloaded script is piped into a shell |

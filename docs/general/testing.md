@@ -137,8 +137,8 @@ The jobs below are configured in the workflow; their configuration alone does no
 flowchart LR
   L["1. Dependencies and lint"] --> T["2. Typecheck"] --> U["3. Unit tests"] --> B["4. Build"] --> S["5. Secrets and Dockerfiles"] --> I["6. Freelens image"]
   I --> W{"What changed?"}
-  W -->|extensions| E["7. Each changed extension alone<br/>all its tests, own runner and k3s"]
-  W -->|anything else,<br/>release or full| F["7. Each extension alone<br/>all its tests, own runner and k3s"] & X["8. All extensions together<br/>Freelens 2.0.0, full seed"] & Y["9. All extensions together<br/>latest stable Freelens, full seed"]
+  W -->|extensions| E["7. Freelens 2.0.0<br/>all tests of those extensions,<br/>each on its own cluster"]
+  W -->|anything else,<br/>release or full| F["7. Freelens 2.0.0<br/>all tests of every extension,<br/>each on its own cluster"] & X["8. Latest stable Freelens<br/>the pages of every extension,<br/>each on its own cluster"]
 ```
 
 - **1 to 6:** checks, unit tests, build, scans and the Freelens image, always for every extension.
@@ -146,13 +146,12 @@ flowchart LR
 - **7:** one leg per extension in scope: `make cluster`, `make e2e` and `make e2e-writes` with its `PACKAGE`.
   The SSH Connect leg runs the catalog registration suite without starting k3s or Freelens.
   A failing leg does not cancel the others.
-- **8 and 9:** only in a full run, beside 7. Each host opens every extension's sidebar pages on the full seed. The
-  `pages-render` suites check rendered content and renderer errors. The SSH Connect smoke result
-  covers catalog registration in the test process. Each CI build tests the pinned host and resolves the latest stable host from the official
-  GitHub release. The second job verifies the Linux amd64 package against the release asset's
-  SHA-256 digest and records the exact version and each extension's result.
+- **8:** only in a full run, beside 7: the `pages-render` and Collector-to-monitor suites on the latest stable
+  Freelens, whose version and checksum come from its GitHub release. SSH Connect is left out: its suite opens no Freelens.
+- In 7 and 8 a cluster has only what its extension `NEEDS`, while Freelens has every extension installed.
+  CI has no cluster with the full seed; the [local smoke](#local-smoke-on-the-supported-hosts) does.
 
-`scripts/ci/scope.sh` decides what 7 to 9 test:
+`scripts/ci/scope.sh` decides what 7 and 8 test:
 
 | Run | Compared with |
 |-----|---------------|
@@ -162,14 +161,14 @@ flowchart LR
 
 A change under `packages/<name>/` tests that extension, and any whose e2e suites import its helpers; Markdown tests none; any other file tests
 everything, as does a comparison it cannot make. A failed run is not a base, so what it covered is
-tested again. A partial run does not show one extension breaking another: a full one does.
+tested again.
 
 Two checks keep this true:
 
 | Script in `scripts/checks/` | Fails when |
 |-----------------------------|------------|
 | `extensions.sh` | An extension lacks its read suite, its `NEEDS` entry in `dev/cluster/cluster.sh` or, if writable, its write suite |
-| `workflows.sh` | Workflow or script shell does not parse, or a full run would leave out an extension or a smoke |
+| `workflows.sh` | Workflow or script shell does not parse, or a full run would leave out an extension |
 
 `dev/act/run.sh` runs the workflow through [act](https://github.com/nektos/act) on a copy of the tree,
 as another compose project, so the dev setup keeps running.
@@ -178,8 +177,7 @@ as another compose project, so the dev setup keeps running.
 |----------|--------|
 | `JOB=lint` | One job |
 | `JOB=e2e LEG=cnpg` | One leg; legs run one at a time, each from a clean setup |
-| `JOB=smoke` | The Freelens 2.0.0 smoke |
-| `JOB=smoke-latest` | The latest stable Freelens smoke |
+| `JOB=latest LEG=cnpg` | The same extension's pages on the latest stable Freelens |
 | `KEEP=1` | Leaves the last cluster and Freelens up |
 
 Run one local `act` job at a time. The wrapper uses a fixed local workspace, project and port set.

@@ -54,8 +54,11 @@ check_scope_wiring() { # ci-json
 
 check_full_run() { # ci-json
   require "$1" '.on.workflow_call.inputs.full.default == true' "CI called by another workflow must be a full run"
-  require "$1" '[.jobs.smoke.if, .jobs["smoke-latest"].if] | all(. == "needs.lint.outputs.full == \("true" | @sh)")' \
-    "a full run must include both smokes"
+  require "$1" '.jobs["_8-latest"]
+    | .if == "needs.lint.outputs.full == \("true" | @sh)"
+      and .env.PACKAGE == "${{ matrix.leg }}"
+      and .strategy.matrix == {leg: "${{ fromJSON(needs.lint.outputs.legs) }}", exclude: [{leg: "ssh-connect"}]}' \
+    "a full run must test every extension but SSH Connect on the latest Freelens"
 
   local tested
   tested=$(FULL=true GITHUB_STEP_SUMMARY=/dev/null bash scripts/ci/scope.sh 2>/dev/null | sed -n 's/^legs=//p' | jq -r '.[]' | sort)

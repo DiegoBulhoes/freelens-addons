@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ci-local [job]: ci.yaml through act, beside the dev setup. LEG=<leg> runs one e2e leg.
+# ci-local [job]: ci.yaml through act, beside the dev setup. LEG=<leg> runs one leg of e2e or latest.
 
 set -euo pipefail
 
@@ -31,7 +31,7 @@ fresh_copy() {
     | tar -C /repo --null --ignore-failed-read -T - -cf - | tar -C "${SRC}" -xf -
   tar -C /repo -cf - .git | tar -C "${SRC}" -xf -
   # act checks out the working tree only when a checkout names no ref. Jobs run one at a time, so
-  # what lint decides for the others is not there: every leg and both smokes are.
+  # what lint decides for the others is not there: every leg is.
   sed -e '/^    needs: /d' -e '/^    if: /d' -e "s/^        leg: .*/        leg: ${MATRIX}/" -e '/^          ref: \${{ github\.ref }}$/d' \
     "${SRC}/.github/workflows/ci.yaml" >"${ROOT}/ci-act.yaml"
 }
@@ -74,21 +74,21 @@ run_job() { # job [act option...]
 }
 
 # One act run per leg, as on GitHub: none inherits a cluster or Freelens state, whatever KEEP says.
-run_e2e() {
-  for leg in ${LEGS}; do
-    echo "==> e2e, leg ${leg}"
+run_legs() { # job leg...
+  local job=$1 leg; shift
+  for leg in "$@"; do
+    echo "==> ${job}, leg ${leg}"
     # Before run_job's fresh copy, which drops any .env make writes; act would pass it to every step.
     remove_setup
-    run_job _7-e2e --matrix "leg:${leg}"
+    run_job "${job}" --matrix "leg:${leg}"
   done
 }
 
 # A fresh copy per job, or --bind hands one job's node_modules to the next.
 run() {
   case "$1" in
-    e2e|_7-e2e) run_e2e ;;
-    # After the legs: it must not inherit the last one's cluster.
-    smoke|smoke-latest) remove_setup; run_job "$1" ;;
+    e2e|_7-e2e) run_legs _7-e2e ${LEGS} ;;
+    latest|_8-latest) run_legs _8-latest $(tr ' ' '\n' <<<"${LEGS}" | grep -vx ssh-connect) ;;
     *) run_job "$1" ;;
   esac
 }
