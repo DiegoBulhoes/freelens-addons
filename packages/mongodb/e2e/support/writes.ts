@@ -107,6 +107,10 @@ export const writesOn = (at: () => { session: Session; frame: number }) => {
     );
     for (const volume of ["data-volume", "logs-volume"]) {
       await restore(session, frame, "DELETE", `${PVCS}/${volume}-catalog-rs-3`);
+      await untilCluster(
+        `${volume}-catalog-rs-3 gone`,
+        async () => (await get(`${PVCS}/${volume}-catalog-rs-3`)) === undefined,
+      );
     }
     await untilCluster(
       "catalog-rs settled on catalog-rs-2",
