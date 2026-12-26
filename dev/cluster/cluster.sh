@@ -32,7 +32,7 @@ fi
 # Order: trivy after workloads; cert-manager before its dependents; opentelemetry before prometheus.
 COMPONENTS=(workloads argocd trivy cert-manager cert-manager-samples cnpg mongodb redis opentelemetry prometheus)
 
-# What each package's e2e suites need, in install order. scripts/checks/e2e-legs.sh reads the keys.
+# What each package's e2e suites need, in install order. scripts/checks/extensions.sh reads the keys.
 declare -A NEEDS=(
   [argocd]="argocd"
   [trivy]="workloads trivy"

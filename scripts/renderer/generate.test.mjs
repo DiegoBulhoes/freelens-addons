@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, wr
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { generateRenderer } from "../generate-renderer.mjs";
+import { generateRenderer } from "./generate.mjs";
 
 const source = "build/renderer/components/example.tsx";
 const destination = "components/example.tsx";

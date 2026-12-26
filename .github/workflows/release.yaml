@@ -145,10 +145,10 @@ jobs:
         run: pnpm run -r build
 
       - name: Verify the bundles
-        run: bash scripts/checks/verify-bundles.sh
+        run: bash scripts/checks/bundles.sh
 
       - name: Pack
-        run: bash scripts/release/package-extensions.sh
+        run: bash scripts/release/package.sh
 
       - name: Verify the tarballs
         run: |

@@ -66,7 +66,7 @@ No third-party Action runs: a new check is a digest-pinned image. Workflows defa
 | Dependency gate (`osv-direct.sh`), before any install | see [Vulnerabilities](#vulnerabilities) |
 | Gitleaks scans all fetched Git refs with its default rules and checks for embedded kubeconfig client keys (`client-key-data`). `make check` runs the same redacted scan locally | yes |
 | Dockerfile lint (hadolint) | yes |
-| Bundles (`first-party-only.ts` at build, `verify-bundles.sh` after) | yes |
+| Bundles (`first-party-only.ts` at build, `bundles.sh` after) | yes |
 | Image CVEs (Trivy) | no: they sit in Electron and Chromium, fixed only by a Freelens release |
 
 hadolint's DL3008 (pin apt versions) is waived: Debian keeps only the current version, so the
@@ -74,7 +74,7 @@ base image digest pins the package set.
 
 ## Dependency updates
 
-By hand, no bot. `scripts/deps-refresh.sh` resolves the lockfile again within the ranges and the floor,
+By hand, no bot. `scripts/dependencies/refresh.sh` resolves the lockfile again within the ranges and the floor,
 in a throwaway copy, and keeps it only if the gate passes. Run it monthly; it is also how a
 transitive advisory gets fixed. Never `pnpm update`: it asks to write `minimumReleaseAgeExclude`.
 
@@ -87,7 +87,7 @@ transitive advisory gets fixed. Never `pnpm update`: it asks to write `minimumRe
 ## Vulnerabilities
 
 `scripts/security/osv-direct.sh` scans the whole lockfile before anything installs it: in CI, in
-the release, in `make check` and in `scripts/deps-refresh.sh`.
+the release, in `make check` and in `scripts/dependencies/refresh.sh`.
 
 ```mermaid
 flowchart TD
@@ -95,14 +95,14 @@ flowchart TD
   M -- yes --> B["blocks<br/>no exception can hide it"]
   M -- no --> C{"version chosen here?<br/>declared, override, pnpm,<br/>rollup or esbuild"}
   C -- yes --> B2["blocks"]
-  C -- no --> W["warns<br/>fixed by deps-refresh"]
+  C -- no --> W["warns<br/>fixed by the refresh"]
 ```
 
 | Topic | Rule |
 |-------|------|
-| Why a transitive finding only warns | Users get no third-party code: the build and `verify-bundles.sh` fail on anything from outside `src/` but the host's globals, `electron` and Node |
+| Why a transitive finding only warns | Users get no third-party code: the build and `bundles.sh` fail on anything from outside `src/` but the host's globals, `electron` and Node |
 | Where that code runs | Build and test tooling here (vite, vitest, jsdom) |
-| Overrides | None; a transitive advisory waits for `deps-refresh.sh` or its parent's release |
+| Overrides | None; a transitive advisory waits for `dependencies/refresh.sh` or its parent's release |
 | No fix yet | One `[[IgnoredVulns]]` per advisory in `osv-scanner.toml`, with `reason` and `ignoreUntil`; never per version, never for `MAL-` |
 | The gate itself | `verify-supply-chain.sh` checks every workflow runs it first and unguarded, and tests it on probe lockfiles |
 | A scanner failure | Blocks |
@@ -135,5 +135,5 @@ make check                       # CI's first jobs, the dependency gate first
 bash scripts/security/scan.sh    # gitleaks, OSV, hadolint: the images CI uses
 ```
 
-Both need Docker and `jq` on the host. The scanner digests in `scan.sh`, `ci.yaml` and
-`release.yaml` must match; `verify-supply-chain.sh` fails on the OSV one if they differ.
+Both need Docker and `jq` on the host. The OSV digest in `scan.sh`, `ci.yaml` and
+`release.yaml` must match; `verify-supply-chain.sh` fails if they differ.

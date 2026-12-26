@@ -56,7 +56,7 @@ Check in this order.
 | Symptom | Cause |
 |---------|-------|
 | Nothing in the logs | No `package.json`, or not directly under `packages/` |
-| `Cannot find module` or "Failed to load" | Not built, or the renderer bundle imports something. Run `make up`; `verify-bundles.sh` names the import |
+| `Cannot find module` or "Failed to load" | Not built, or the renderer bundle imports something. Run `make up`; `bundles.sh` names the import |
 | Listed, never activated, no error | The default export is not a class; the bundle should end in `export { X as default }` |
 | Listed as incompatible | `engines.freelens` is not a 2.x range |
 | `extension-route-registrator failed` … `observer` | A `Page` is an `observer` itself; register it as `(props) => <X {...props} />` |
@@ -74,12 +74,13 @@ Run `make check` and `bash scripts/security/scan.sh`. CI runs them again on ever
 
 | Failure | What to do |
 |---------|------------|
-| `verify-bundles.sh` | The bundle would not load, or carries more than the extension's own `src/` |
+| `bundles.sh` | The bundle would not load, or carries more than the extension's own `src/` |
 | `freelens-first-party-only` (build) | Remove the npm import; see [security](security.md#vulnerabilities) |
 | `osv-direct.sh` | Malware or a vulnerability in a version chosen here; see [security](security.md#vulnerabilities) |
-| `copy-design-standard.sh --check` | Edit the standard's `design.css` in the skill templates, then run `bash scripts/checks/copy-design-standard.sh` |
-| `e2e-legs.sh` | `packages/`, the `NEEDS` entries and what a full CI tests do not name the same extensions |
-| `page-registrations.sh` | A `Page` is a bare component or an `observer`, so it never mounts; write `Page: (props: Common.Types.PageComponentProps) => <X {...props} />` |
+| `design-standard.sh --check` | Edit the standard's `design.css` in the skill templates, then run `bash scripts/checks/design-standard.sh` |
+| `extensions.sh` | An extension lacks a suite, or its `NEEDS` entry in `dev/cluster/cluster.sh` |
+| `workflows.sh` | Shell that does not parse, or a CI that would skip an extension or a job |
+| `pages.sh` | A `Page` is a bare component or an `observer`, so it never mounts; write `Page: (props: Common.Types.PageComponentProps) => <X {...props} />` |
 | Coverage | Add a case for the new branch; never lower the threshold ([testing](testing.md)) |
 | `verify-supply-chain.sh` | A supply-chain control was weakened. Fix the cause |
 
@@ -95,7 +96,7 @@ alias dc='docker compose -f dev/docker-compose.yml --project-directory .'
 |---------|--------------|
 | `make up` | Build the extensions, then start or restart Freelens |
 | `make check` | CI's first four jobs: dependency gate, lint, typecheck, unit tests with coverage, build, policy checks |
-| `bash scripts/deps-refresh.sh` | Resolve the lockfile again within the ranges and the floor; monthly, and the fix for a transitive advisory |
+| `bash scripts/dependencies/refresh.sh` | Resolve the lockfile again within the ranges and the floor; monthly, and the fix for a transitive advisory |
 | `make cluster`, `make cluster-down` | The dev k3s; see [dev/cluster/README.md](../../dev/cluster/README.md) |
 | MCP server `k3s-dev` | How the agent reads the dev k3s, read-only; see [kubernetes-mcp](kubernetes-mcp.md) |
 | `make e2e`, `make e2e-writes` | End-to-end suites and real writes; see [testing](testing.md#commands) |

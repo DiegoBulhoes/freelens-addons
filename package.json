@@ -13,6 +13,7 @@
     "watch": "pnpm run -r --parallel watch",
     "type:check": "pnpm run -r type:check",
     "test": "pnpm run -r test",
+    "test:tools": "node --test dev/freelens/test/*.test.mjs build/vite/*.test.mjs scripts/renderer/*.test.mjs",
     "lint": "biome check .",
     "lint:fix": "biome check --write ."
   },

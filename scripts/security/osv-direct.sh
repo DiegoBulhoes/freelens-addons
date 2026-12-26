@@ -35,6 +35,72 @@ check_report() { # status report stderr-file what
   jq -e '.results | type == "array"' >/dev/null 2>&1 <<<"$2" || fail "osv-scanner printed no JSON report on $4"
 }
 
+# Declared versions, as name@version, from every importer of the lockfile (pnpm included, through
+# packageManagerDependencies). An npm: alias records its real name@version as the version.
+declared_versions() {
+  awk '
+    /^importers:/ { in_importers = 1; next }
+    /^[^ #]/ { in_importers = 0 }
+    in_importers && /^      [^ ]/ { name = $1; sub(/:$/, "", name); gsub(/\047/, "", name) }
+    in_importers && /^        version: / {
+      version = $2; gsub(/\047/, "", version); sub(/\(.*/, "", version); sub(/^npm:/, "", version)
+      if (version ~ /^link:/) next
+      print (version ~ /^@?[^@]+@[0-9]/ ? version : name "@" version)
+    }
+  ' pnpm-lock.yaml
+}
+
+# Override targets, by name, from the lockfile, which pnpm writes the same way every time. A key
+# is a selector, "parent>child" or "name@range"; a ">" right after a space, "|", "@", "<" or "="
+# belongs to a range, not to the parent>child split.
+overridden_names() {
+  awk '
+    /^overrides:/ { in_overrides = 1; next }
+    /^[^ #]/ { in_overrides = 0 }
+    in_overrides && /^  [^ #]/ {
+      key = $0; sub(/^  /, "", key)
+      if (key ~ /^["\047]/) { quote = substr(key, 1, 1); key = substr(key, 2); sub(quote ".*", "", key) }
+      else sub(/:.*/, "", key)
+      cut = 0
+      for (i = 2; i <= length(key); i++)
+        if (substr(key, i, 1) == ">" && substr(key, i - 1, 1) !~ /[ |@<=]/) cut = i
+      if (cut) key = substr(key, cut + 1)
+      if (match(key, /^@?[^@]+/)) print substr(key, RSTART, RLENGTH)
+    }
+  ' pnpm-lock.yaml
+}
+
+# Prints kind, package and advisories for each finding, the kind being malware, chosen or transitive.
+classify() { # report
+  jq -r --arg declared "${declared}" --arg by_name "${by_name}" '
+    ($declared | split("\n") | map(select(length > 0))) as $declared
+    | ($by_name | split("\n") | map(select(length > 0))) as $by_name
+    | .results[]?.packages[]?
+    | select((.vulnerabilities // []) | length > 0)
+    | "\(.package.name)@\(.package.version)" as $package
+    | [ (if any(.vulnerabilities[]; ([.id] + (.aliases // [])) | any(startswith("MAL-")))
+            or any(.vulnerabilities[]; (.database_specific.cwe_ids // []) | index("CWE-506"))
+         then "malware"
+         elif ($package | IN($declared[])) or (.package.name | IN($by_name[])) then "chosen"
+         else "transitive" end),
+        $package,
+        ([.vulnerabilities[].id] | join(" ")) ]
+    | @tsv' <<<"$1"
+}
+
+print_findings() { # findings; fails if one of them blocks
+  local kind package ids blocking=0
+  while IFS=$'\t' read -r kind package ids; do
+    case "${kind}" in
+      "") ;;
+      malware) echo "  ✗ ${package} is known malware: ${ids}"; blocking=1 ;;
+      chosen) echo "  ✗ ${package}: ${ids}"; blocking=1 ;;
+      *) echo "  ! ${package} (transitive development dependency, not blocking): ${ids}" ;;
+    esac
+  done <<<"$1"
+  return "${blocking}"
+}
+
 report=$(scan "" "${stderr_file}")
 status=$?
 sed 's/^/  /' "${stderr_file}"
@@ -48,77 +114,23 @@ scanned=$(grep -oE 'found [0-9]+ packages?' "${stderr_file}" | grep -oE '[0-9]+'
 unfiltered=$(scan "--config=/dev/null" "${stderr_unfiltered}")
 check_report $? "${unfiltered}" "${stderr_unfiltered}" "the lockfile, without exceptions"
 
-# Declared versions, as name@version, from every importer of the lockfile (pnpm included, through
-# packageManagerDependencies). An npm: alias records its real name@version as the version.
-declared=$(awk '
-  /^importers:/ { in_importers = 1; next }
-  /^[^ #]/ { in_importers = 0 }
-  in_importers && /^      [^ ]/ { name = $1; sub(/:$/, "", name); gsub(/\047/, "", name) }
-  in_importers && /^        version: / {
-    version = $2; gsub(/\047/, "", version); sub(/\(.*/, "", version); sub(/^npm:/, "", version)
-    if (version ~ /^link:/) next
-    print (version ~ /^@?[^@]+@[0-9]/ ? version : name "@" version)
-  }
-' pnpm-lock.yaml)
+declared=$(declared_versions)
 [[ -n "${declared}" ]] || fail "read no declared dependency from the lockfile's importers"
 
-# Override targets, by name, from the lockfile, which pnpm writes the same way every time. A key
-# is a selector, "parent>child" or "name@range"; a ">" right after a space, "|", "@", "<" or "="
-# belongs to a range, not to the parent>child split.
-overridden=$(awk '
-  /^overrides:/ { in_overrides = 1; next }
-  /^[^ #]/ { in_overrides = 0 }
-  in_overrides && /^  [^ #]/ {
-    key = $0; sub(/^  /, "", key)
-    if (key ~ /^["\047]/) { quote = substr(key, 1, 1); key = substr(key, 2); sub(quote ".*", "", key) }
-    else sub(/:.*/, "", key)
-    cut = 0
-    for (i = 2; i <= length(key); i++)
-      if (substr(key, i, 1) == ">" && substr(key, i - 1, 1) !~ /[ |@<=]/) cut = i
-    if (cut) key = substr(key, cut + 1)
-    if (match(key, /^@?[^@]+/)) print substr(key, RSTART, RLENGTH)
-  }
-' pnpm-lock.yaml)
+by_name=$(printf '%s\n' $(overridden_names) "${CODEGEN[@]}")
 
-by_name=$(printf '%s\n' ${overridden} "${CODEGEN[@]}")
-
-classify='
-  ($declared | split("\n") | map(select(length > 0))) as $declared
-  | ($by_name | split("\n") | map(select(length > 0))) as $by_name
-  | .results[]?.packages[]?
-  | select((.vulnerabilities // []) | length > 0)
-  | "\(.package.name)@\(.package.version)" as $package
-  | [ (if any(.vulnerabilities[]; ([.id] + (.aliases // [])) | any(startswith("MAL-")))
-          or any(.vulnerabilities[]; (.database_specific.cwe_ids // []) | index("CWE-506"))
-       then "malware"
-       elif ($package | IN($declared[])) or (.package.name | IN($by_name[])) then "chosen"
-       else "transitive" end),
-      $package,
-      ([.vulnerabilities[].id] | join(" ")) ]
-  | @tsv'
-
-findings=$(jq -r --arg declared "${declared}" --arg by_name "${by_name}" "${classify}" <<<"${report}") \
+findings=$(classify "${report}") \
   || fail "could not read the scanner's findings"
-malware=$(jq -r --arg declared "${declared}" --arg by_name "${by_name}" "${classify}" <<<"${unfiltered}") \
+malware=$(classify "${unfiltered}") \
   || fail "could not read the scanner's findings without exceptions"
 malware=$(awk -F'\t' '$1 == "malware"' <<<"${malware}")
 
 (( status == 1 )) && [[ -z "${findings}" ]] && fail "osv-scanner reported findings this script could not read"
 
-blocking=0
-while IFS=$'\t' read -r kind package ids; do
-  [[ -z "${kind}" ]] && continue
-  case "${kind}" in
-    malware) echo "  ✗ ${package} is known malware: ${ids}"; blocking=1 ;;
-    chosen) echo "  ✗ ${package}: ${ids}"; blocking=1 ;;
-    *) echo "  ! ${package} (transitive development dependency, not blocking): ${ids}" ;;
-  esac
-done < <(printf '%s\n%s\n' "${malware}" "$(awk -F'\t' '$1 != "malware"' <<<"${findings}")")
-
-if (( blocking )); then
-  echo "Known malware, or a known vulnerability in a version this repository chooses." >&2
-else
+if print_findings "${malware}
+$(awk -F'\t' '$1 != "malware"' <<<"${findings}")"; then
   echo "  ✓ ${scanned} packages: no malware, and no known vulnerability in a version chosen here"
+else
+  echo "Known malware, or a known vulnerability in a version this repository chooses." >&2
+  exit 1
 fi
-
-exit "${blocking}"

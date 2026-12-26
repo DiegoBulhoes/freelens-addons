@@ -50,13 +50,13 @@ bundled: the host provides React, MobX and the API ([security](security.md#vulne
 ## Shared renderer code
 
 `build/renderer/` holds the components and hooks several extensions use. `modules.json` lists which
-extension gets each file, and `scripts/generate-renderer.mjs` writes it there as `*.generated.ts(x)`
+extension gets each file, and `scripts/renderer/generate.mjs` writes it there as `*.generated.ts(x)`
 with that extension's CSS prefix. The copies are git-ignored: edit the source.
 
 ## What a build must produce
 
 Freelens skips an extension that misses one of these, without an error.
-`scripts/checks/verify-bundles.sh` checks them all.
+`scripts/checks/bundles.sh` checks them all.
 
 | Requirement | Handled by |
 |-------------|------------|

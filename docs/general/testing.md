@@ -152,7 +152,7 @@ flowchart LR
   GitHub release. The second job verifies the Linux amd64 package against the release asset's
   SHA-256 digest and records the exact version and each extension's result.
 
-`scripts/checks/ci-scope.sh` decides what 7 to 9 test:
+`scripts/ci/scope.sh` decides what 7 to 9 test:
 
 | Run | Compared with |
 |-----|---------------|
@@ -164,9 +164,12 @@ A change under `packages/<name>/` tests that extension, and any whose e2e suites
 everything, as does a comparison it cannot make. A failed run is not a base, so what it covered is
 tested again. A partial run does not show one extension breaking another: a full one does.
 
-`scripts/checks/e2e-legs.sh` checks the workflow YAML and shell syntax, the suite commands, and
-whether a full run, `packages/` and the `NEEDS` map in `dev/cluster/cluster.sh` list the same
-extensions. It requires the write script, configuration and tests for each writable extension.
+Two checks keep this true:
+
+| Script in `scripts/checks/` | Fails when |
+|-----------------------------|------------|
+| `extensions.sh` | An extension lacks its read suite, its `NEEDS` entry in `dev/cluster/cluster.sh` or, if writable, its write suite |
+| `workflows.sh` | Workflow or script shell does not parse, or a full run would leave out an extension or a smoke |
 
 `dev/act/run.sh` runs the workflow through [act](https://github.com/nektos/act) on a copy of the tree,
 as another compose project, so the dev setup keeps running.

@@ -59,7 +59,7 @@ Build the tarballs into `dist/`:
 ```bash
 docker compose -f dev/docker-compose.yml --project-directory . \
   run --rm --no-deps --entrypoint sh -w /workspace freelens \
-  -lc "pnpm run -r build && bash scripts/release/package-extensions.sh"
+  -lc "pnpm run -r build && bash scripts/release/package.sh"
 ```
 
 ## Installing a release

@@ -90,7 +90,7 @@ One directory per component under `components/`:
 | A state to cause goes into `states.sh` | `settle.sh` only waits; Prometheus's re-labels to re-emit rejections, nothing else changes |
 | A component another needs goes into that package's `NEEDS`, in install order | The full seed hides a missing one; `make cluster PACKAGE=<name>` on a fresh cluster shows it |
 | Every fixture comes from this cluster | The repository is public; never hand-write one ([testing](../../docs/general/testing.md#fixtures)) |
-| A new extension adds its component, `NEEDS` entry and CI leg | `scripts/checks/e2e-legs.sh` fails until they name the same set |
+| A new extension adds its component, `NEEDS` entry and CI leg | `scripts/checks/extensions.sh` fails until they name the same set |
 
 The sample TLS Secrets hold placeholders, so `tls: failed to find any PEM data` on apply is expected.
 

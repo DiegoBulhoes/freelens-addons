@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { firstPartyOnly } from "../../build/vite/first-party-only.ts";
+import { firstPartyOnly } from "./first-party-only.ts";
 
-import { globalExternals, MAIN_GLOBALS, RENDERER_GLOBALS } from "../../build/vite/global-externals.ts";
+import { globalExternals, MAIN_GLOBALS, RENDERER_GLOBALS } from "./global-externals.ts";
 
-const fromBuild = createRequire(new URL("../../build/package.json", import.meta.url));
+const fromBuild = createRequire(new URL("../package.json", import.meta.url));
 const { build } = await import(pathToFileURL(fromBuild.resolve("vite")));
 let root;
 

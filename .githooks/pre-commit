@@ -1,2 +1,5 @@
 #!/bin/sh
-exec bash scripts/security/scan.sh staged
+status=0
+bash scripts/security/scan.sh staged || status=1
+bash scripts/security/private-words.sh || status=1
+exit "${status}"

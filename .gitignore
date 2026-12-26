@@ -33,7 +33,7 @@ Thumbs.db
 # Vitest reports only: a source folder may be named coverage too.
 /packages/*/coverage/
 
-# Scratch for scripts/security/verify-supply-chain.sh and scripts/deps-refresh.sh.
+# Scratch for scripts/security/verify-supply-chain.sh and scripts/dependencies/refresh.sh.
 .osv-probe/
 .deps-refresh/
 

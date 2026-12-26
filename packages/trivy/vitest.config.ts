@@ -13,7 +13,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text-summary", "html", "lcov"],
-      // Pages and menus need a running Freelens: covered by verify-bundles.sh and e2e.
+      // Pages and menus need a running Freelens: covered by scripts/checks/bundles.sh and e2e.
       include: ["src/renderer/api/**/*.ts"],
       exclude: [
         // Declarations only.

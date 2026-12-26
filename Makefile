@@ -29,17 +29,18 @@ up: .env
 	$(COMPOSE) restart freelens
 
 check:
-	bash scripts/checks/e2e-legs.sh
-	bash scripts/test/ci-scope.test.sh
+	bash scripts/checks/extensions.sh
+	bash scripts/checks/workflows.sh
+	bash scripts/ci/scope.test.sh
 ifneq ($(CHECK),ci)
 	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s dev/cluster/fixtures/test
 	bash scripts/security/osv-direct.sh "$(OSV_SCANNER)"
 	bash scripts/security/scan.sh gitleaks
 	$(DEV) "pnpm install --frozen-lockfile && pnpm run lint && pnpm run -r type:check \
-	  && node --test dev/freelens/test/*.test.mjs scripts/test/*.test.mjs && pnpm run -r test:coverage && pnpm -C packages/cnpg exec vitest run --config vitest.shared-renderer.config.ts --coverage --maxWorkers=1 \
-	  && pnpm run -r build && bash scripts/checks/verify-bundles.sh"
-	bash scripts/checks/copy-design-standard.sh --check
-	bash scripts/checks/page-registrations.sh
+	  && pnpm run test:tools && pnpm run -r test:coverage && pnpm -C packages/cnpg exec vitest run --config vitest.shared-renderer.config.ts --coverage --maxWorkers=1 \
+	  && pnpm run -r build && bash scripts/checks/bundles.sh"
+	bash scripts/checks/design-standard.sh --check
+	bash scripts/checks/pages.sh
 	bash scripts/security/verify-supply-chain.sh
 endif
 
@@ -85,7 +86,7 @@ e2e-writes:
 	@echo "$(PACKAGE) is read-only"
 else
 e2e-writes:
-	bash scripts/checks/e2e-legs.sh --writes-only
+	bash scripts/checks/extensions.sh writes
 	$(MAKE) e2e-freelens
 	$(DEV) "$(E2E_RUN) $(if $(PACKAGE),,--if-present) test:e2e-writes $(FILES)"
 endif

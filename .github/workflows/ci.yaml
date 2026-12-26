@@ -28,7 +28,6 @@ concurrency:
 # Keep in step with scripts/security/scan.sh.
 env:
   OSV_SCANNER: ghcr.io/google/osv-scanner@sha256:afd838850ac1a0fcc15ff4a041dc9ba11123c3f0d2666217a5f0fcf9222b55fa # v2.6.0
-  HADOLINT: hadolint/hadolint@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e # v2.14.0
   TRIVY: aquasec/trivy@sha256:1c78ed1ef824ab8bb05b04359d186e4c1229d0b3e67005faacb54a7d71974f73 # 0.69.1
 
 jobs:
@@ -58,7 +57,7 @@ jobs:
         env:
           FULL: ${{ inputs.full }}
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/checks/ci-scope.sh >> "${GITHUB_OUTPUT}"
+        run: bash scripts/ci/scope.sh >> "${GITHUB_OUTPUT}"
       - name: Node, from .nvmrc
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -71,13 +70,15 @@ jobs:
       - name: Lint
         run: pnpm run lint
       - name: Design standard copies
-        run: bash scripts/checks/copy-design-standard.sh --check
-      - name: E2E legs
-        run: bash scripts/checks/e2e-legs.sh
+        run: bash scripts/checks/design-standard.sh --check
+      - name: Extension suites
+        run: bash scripts/checks/extensions.sh
+      - name: Workflows
+        run: bash scripts/checks/workflows.sh
       - name: CI scope
-        run: bash scripts/test/ci-scope.test.sh
+        run: bash scripts/ci/scope.test.sh
       - name: Page registrations
-        run: bash scripts/checks/page-registrations.sh
+        run: bash scripts/checks/pages.sh
       - name: Supply-chain policy
         run: bash scripts/security/verify-supply-chain.sh
 
@@ -122,6 +123,8 @@ jobs:
         run: corepack enable pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Build and tooling tests
+        run: pnpm run test:tools
       # Fails under 95% coverage of each package's api/.
       - name: Unit tests
         run: pnpm run -r test:coverage
@@ -148,7 +151,7 @@ jobs:
       - name: Build
         run: pnpm run -r build
       - name: Extension bundles
-        run: bash scripts/checks/verify-bundles.sh
+        run: bash scripts/checks/bundles.sh
 
   security:
     name: 5. Secrets and Dockerfiles
@@ -167,12 +170,8 @@ jobs:
       - name: Secrets, in the whole history
         run: bash scripts/security/scan.sh gitleaks
 
-      # DL3008: the distributions keep only current apt versions; the base digest pins the set.
       - name: Dockerfiles
-        run: |
-          for dockerfile in dev/freelens/Dockerfile dev/act/Dockerfile; do
-            docker run --rm -i "${HADOLINT}" hadolint --ignore DL3008 - < "${dockerfile}"
-          done
+        run: bash scripts/security/scan.sh dockerfiles
 
   image:
     name: 6. Freelens image
@@ -367,4 +366,4 @@ jobs:
           printf 'FREELENS_VERSION=%s\nFREELENS_SHA256=%s\n' "${tag#v}" "${digest#sha256:}" >> "${GITHUB_ENV}"
 
       - name: Smoke
-        run: bash scripts/checks/host-smoke.sh
+        run: bash scripts/ci/smoke.sh

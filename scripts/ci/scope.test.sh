@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# ci-scope.sh against throwaway repositories. On the host: it needs git and jq.
+# scope.sh against throwaway repositories. On the host: it needs git and jq.
 set -euo pipefail
 
-script="$(cd "$(dirname "${BASH_SOURCE[0]}")/../checks" && pwd)/ci-scope.sh"
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scope.sh"
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
@@ -26,8 +26,8 @@ start() { # what the case shows
   repo=$(mktemp -d "${work}/XXXXXX")
   cd "${repo}"
   git init -q -b main
-  mkdir -p .git/bin scripts/checks
-  cp "${script}" scripts/checks/
+  mkdir -p .git/bin scripts/ci
+  cp "${script}" scripts/ci/
   commit packages/{argocd,redis,trivy}/package.json
   passed "$(head)"
 }
@@ -35,7 +35,7 @@ expect() { # full "leg leg" [VAR=value...]
   local want got
   want="$(jq -cn '$ARGS.positional' --args $2) $1"
   got=$(env PATH="${PWD}/.git/bin:${PATH}" GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=o/r \
-    GITHUB_REF_NAME=main "${@:3}" bash scripts/checks/ci-scope.sh 2>/dev/null | cut -d= -f2 | paste -sd ' ') || got="exit $?"
+    GITHUB_REF_NAME=main "${@:3}" bash scripts/ci/scope.sh 2>/dev/null | cut -d= -f2 | paste -sd ' ') || got="exit $?"
   [[ "${got}" == "${want}" ]] || { echo "✗ ${case_name}: ${got}, not ${want}" >&2; FAIL=1; }
 }
 ALL="argocd redis trivy"
