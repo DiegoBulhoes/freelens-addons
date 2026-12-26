@@ -3,6 +3,7 @@ import { observable } from "mobx";
 import { type Connection, connectionCategory, connectionEntity } from "../common/connection-entity";
 import { channels, type SavedProfile } from "../common/profiles";
 import { CatalogProbe } from "./catalog-probe";
+import { Clusters } from "./clusters";
 import { Connections, sessionId } from "./connections";
 import { savedConnections } from "./saved-connections";
 
@@ -14,16 +15,23 @@ export default class SshConnectExtension extends Main.LensExtension {
   private removeCategory?: () => void;
 
   protected override onActivate(): void {
-    const register: Parameters<CatalogProbe["activate"]>[1] = (sourceId, cluster) => {
+    const register: ConstructorParameters<typeof Clusters>[1] = (sourceId, cluster) => {
       const entity = new Common.Catalog.KubernetesCluster(cluster);
       this.addCatalogSource(sourceId, observable.array([entity], { deep: false }));
-      return () => this.removeCatalogSource(sourceId);
+      return {
+        remove: () => this.removeCatalogSource(sourceId),
+        disconnect: () =>
+          void entity
+            .disconnect()
+            .catch((error: unknown) => Common.logger.warn("[ssh-connect]", error)),
+      };
     };
-    this.probe.activate(this.name, register);
+    this.probe.activate(this.name, (sourceId, cluster) => register(sourceId, cluster).remove);
+    const clusters = new Clusters(this.name, register);
 
     const items = observable.array<Connection>([], { deep: false });
     let profiles: SavedProfile[] = [];
-    const show = () =>
+    const show = () => {
       items.replace(
         profiles.map((entry) =>
           connectionEntity(
@@ -34,17 +42,15 @@ export default class SshConnectExtension extends Main.LensExtension {
           ),
         ),
       );
+      clusters.show(profiles);
+    };
 
-    const connections = new Connections(
-      ({ id, name, path, context }) =>
-        register(id, {
-          metadata: { uid: `ssh-connect-${id}`, name, source: this.name, labels: {} },
-          spec: { kubeconfigPath: path, kubeconfigContext: context },
-          status: { phase: "disconnected" },
-        }),
-      show,
-    );
-    const dispose = () => connections.dispose();
+    const connections = new Connections((session) => clusters.open(session), show);
+    const dispose = () => {
+      profiles = [];
+      connections.dispose();
+      clusters.dispose();
+    };
     process.once("exit", dispose);
     this.disposeConnections = () => {
       process.off("exit", dispose);

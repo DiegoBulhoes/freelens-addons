@@ -57,6 +57,8 @@ the ssh-agent, which is off by default.
 | Saved connections | Each with its state, kept across restarts. They start disconnected |
 | SSH Connect category | In the catalog's menu, the saved connections with their state. Press one to connect and open its cluster; its **⋮** menu disconnects, edits or pins it |
 | Name in the catalog | Changes without a new SSH session. Without one, the context and server; an EKS ARN is shortened to its cluster name |
+| Hidden context | The catalog and Preferences hide a connection's context until you press the eye. A connection without a name of its own still shows it in its name |
+| Always in Clusters | Each saved connection, disconnected while its SSH session is down. Opening it connects first. If the session is lost, Freelens returns to the catalog |
 | Several at once | Contexts with the same name on different servers stay apart |
 | What is saved | Server, kubeconfig path, context and name. Never the identity file or the agent choice |
 
@@ -64,6 +66,7 @@ the ssh-agent, which is off by default.
 
 | Message | Cause |
 |---------|-------|
+| The SSH server did not answer | The machine is off, or its address, port or network is wrong |
 | SSH host identity could not be verified | The host key is not in `known_hosts`. Connect once with `ssh` |
 | SSH public-key authentication failed | The key is not the configured one, or it needs the agent |
 | The SSH host needs python3 and kubectl | One is missing from the server's non-interactive `PATH` |

@@ -3,6 +3,7 @@ import type { ConnectionStatus } from "../common/profiles";
 /** Opens the connection's cluster, connecting first; a failure is told once and opens nothing. */
 export async function openConnection(options: {
   phase: ConnectionStatus["phase"];
+  connecting: () => void;
   connect: () => Promise<ConnectionStatus>;
   listed: () => Promise<unknown>;
   open: () => void;
@@ -11,6 +12,7 @@ export async function openConnection(options: {
   if (options.phase === "connecting") return;
   try {
     if (options.phase !== "connected") {
+      options.connecting();
       const status = await options.connect();
       if (status.phase === "connecting") return;
       if (status.phase !== "connected") {

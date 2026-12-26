@@ -215,5 +215,12 @@ export function remoteError(code: string, stderr: string): string {
     return "SSH public-key authentication failed. Check the configured identity and its permissions.";
   }
   if (/python3.*not found/i.test(stderr)) return messages.dependency;
+  if (
+    /timed out|no route to host|connection refused|could not resolve|unreachable|host is down|not responding/i.test(
+      stderr,
+    )
+  ) {
+    return "The SSH server did not answer. Check that it is on and reachable from this machine.";
+  }
   return "OpenSSH could not start or maintain the connection.";
 }

@@ -2,9 +2,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const context = "ssh-connect-catalog-probe";
-
-export function createProbeConfig() {
+export function createProbeConfig(context = "ssh-connect-catalog-probe") {
   const directory = fs.mkdtempSync(join(tmpdir(), "freelens-ssh-connect-"));
   const path = join(directory, "config");
   const dispose = () => fs.rmSync(directory, { recursive: true, force: true });

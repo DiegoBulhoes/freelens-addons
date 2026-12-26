@@ -13,6 +13,9 @@ export interface ConnectionStatus {
 /** The catalog's kind for a saved connection. */
 export const CONNECTIONS = { group: "ssh-connect.freelens-addons", kind: "SSHConnection" } as const;
 
+/** The context of a cluster listed while its connection is down. */
+export const OFFLINE_CONTEXT = "ssh-connect-offline";
+
 export const channels = {
   load: "ssh-connect:load",
   save: "ssh-connect:save",

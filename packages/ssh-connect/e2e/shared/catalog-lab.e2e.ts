@@ -19,7 +19,9 @@ const namespace = process.env.SSH_LAB_NAMESPACE ?? "";
 const label = "lab reader · ssh-lab";
 
 async function watchThroughGateway(path: string) {
-  const directory = (await readdir(tmpdir())).filter((name) => name.startsWith("freelens-ssh-"));
+  const directory = (await readdir(tmpdir())).filter((name) =>
+    /^freelens-ssh-(?!connect-)/u.test(name),
+  );
   expect(directory).toHaveLength(1);
   const kubeconfig = JSON.parse(
     await readFile(join(tmpdir(), directory[0] ?? "", "config"), "utf8"),
@@ -164,6 +166,16 @@ it.runIf(live)(
       return matches.length;
     })()`);
 
+    const clusterIs = (phase: string, name = label) =>
+      waitFor(`${name} ${phase} in Clusters`, () =>
+        session.evaluate<boolean>(`(() => {
+          const row = [...document.querySelectorAll('[class*="TableRow"]')]
+            .find((node) => node.textContent.includes(${JSON.stringify(name)}));
+          return [...(row?.querySelectorAll('[class*="TableCell"]') ?? [])]
+            .some((cell) => cell.textContent.trim() === ${JSON.stringify(phase)});
+        })()`),
+      );
+
     try {
       await waitFor("Freelens extension API", () =>
         session.evaluate<boolean>("Boolean(globalThis.FreelensExtensionApi?.Renderer?.Navigation)"),
@@ -242,7 +254,9 @@ it.runIf(live)(
       await rowAction("Disconnect");
       await status("disconnected");
       await catalog();
-      await waitFor("catalog entry removed", async () => (await rows()) === 0);
+      await clusterIs("disconnected");
+      expect(await rows()).toBe(1);
+      await captureMetrics(session, "ssh-connect-offline");
       await preferences();
       await rowAction("Edit");
       await field("Identity file", "/home/dev/.ssh/identity");
@@ -267,7 +281,23 @@ it.runIf(live)(
           `getComputedStyle(${connectionRow('.querySelector(".SSHConnect-status")')}, "::before").backgroundColor`,
         ),
       ).not.toBe("rgba(0, 0, 0, 0)");
+      const contextCell = () =>
+        session.evaluate<string>(
+          `${connectionRow('.querySelector(".SSHConnect-hidden")')}.innerText`,
+        );
+      const eye = (action: string) =>
+        session.evaluate(`${connectionRow(`.querySelector('[aria-label="${action}"]')`)}.click()`);
+      expect(await contextCell()).not.toContain("lab reader");
       await captureMetrics(session, "ssh-connect-category");
+      await eye("Show the context");
+      await waitFor("the context", async () => (await contextCell()).includes("lab reader"));
+      await captureMetrics(session, "ssh-connect-category-context");
+      expect(await session.evaluate<string>("location.pathname")).toBe(connectionList);
+      await eye("Hide the context");
+      await waitFor(
+        "the context hidden",
+        async () => !(await contextCell()).includes("lab reader"),
+      );
       await session.evaluate(
         `${connectionRow(`.querySelector('[data-testid^="icon-for-menu-actions-for-catalog-for-"]')`)}.click()`,
       );
@@ -294,13 +324,22 @@ it.runIf(live)(
         await access("/lab-control/restarted");
         return true;
       });
-      await waitFor("catalog entry removed after SSH loss", async () => (await rows()) === 0);
+      await waitFor("the page of the lost cluster left", () =>
+        session.evaluate<boolean>(`location.pathname.startsWith("/catalog")`),
+      );
       await preferences();
       await status("failed");
-      await rowAction("Connect");
-      await status("connected");
       await catalog();
-      await waitFor("one catalog entry after SSH recovery", async () => (await rows()) === 1);
+      await clusterIs("disconnected");
+      expect(await rows(true)).toBe(1);
+      await waitFor(
+        "the cluster reconnected from Clusters",
+        () => session.evaluate<boolean>(`location.pathname.startsWith("/cluster/ssh-connect-")`),
+        45_000,
+      );
+      await assertDevCluster(session, await clusterFrame(session));
+      await catalog();
+      await clusterIs("connected");
 
       await preferences();
       await activateMenu("Add connection", ".SSHConnect button");

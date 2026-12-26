@@ -10,6 +10,7 @@ async function run(phase: ConnectionStatus["phase"], answer: ConnectionStatus) {
   });
   await openConnection({
     phase,
+    connecting: () => calls.push("connecting"),
     connect,
     listed: async () => calls.push("listed"),
     open: () => calls.push("open"),
@@ -22,6 +23,7 @@ it("connects only when needed and opens the cluster once the catalog lists it", 
   await expect(run("connected", { phase: "failed" })).resolves.toEqual(["listed", "open"]);
   for (const phase of ["disconnected", "failed"] as const) {
     await expect(run(phase, { phase: "connected" })).resolves.toEqual([
+      "connecting",
       "connect",
       "listed",
       "open",
@@ -31,9 +33,13 @@ it("connects only when needed and opens the cluster once the catalog lists it", 
 
 it("tells why it could not connect, and leaves an attempt in progress alone", async () => {
   await expect(run("disconnected", { phase: "failed", message: "No key" })).resolves.toEqual([
+    "connecting",
     "connect",
     "No key",
   ]);
   await expect(run("connecting", { phase: "connected" })).resolves.toEqual([]);
-  await expect(run("disconnected", { phase: "connecting" })).resolves.toEqual(["connect"]);
+  await expect(run("disconnected", { phase: "connecting" })).resolves.toEqual([
+    "connecting",
+    "connect",
+  ]);
 });

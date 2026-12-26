@@ -7,8 +7,8 @@ import {
   type SavedProfile,
   type SshProfile,
   savedProfile,
-  shortContext,
 } from "../common/profiles";
+import { HiddenContext } from "./components/hidden-context";
 import { SSHConnectStyles } from "./components/styles";
 import { ConnectionForm } from "./connection-form";
 import {
@@ -44,8 +44,8 @@ function SavedConnection(props: {
             {label}
           </span>
         </span>
-        <span className="SSHConnect-row__reason" title={entry.context}>
-          {shortContext(entry.context)} · {entry.destination}:{entry.kubeconfig}
+        <span className="SSHConnect-row__reason">
+          <HiddenContext context={entry.context} /> · {entry.destination}:{entry.kubeconfig}
         </span>
         {status.message && (
           <span className={`SSHConnect-hint SSHConnect-text--${active ? "warning" : "critical"}`}>
@@ -58,7 +58,7 @@ function SavedConnection(props: {
           type="button"
           title={
             active
-              ? "Close the session and remove its catalog entry"
+              ? "Close the session; the cluster stays in the catalog"
               : "Open this context in the catalog"
           }
           primary={!active}

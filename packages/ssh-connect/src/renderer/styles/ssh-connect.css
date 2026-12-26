@@ -4,3 +4,9 @@
   justify-content: flex-end;
   padding: var(--ssh-connect-gap-sm) var(--ssh-connect-gap-md);
 }
+
+.SSHConnect-hidden {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ssh-connect-gap-sm);
+}

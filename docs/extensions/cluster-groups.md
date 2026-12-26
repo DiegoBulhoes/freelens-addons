@@ -50,7 +50,7 @@ For one cluster, choose **Set group** in its **⋮** menu. An empty field takes 
 | Sorting | Press the **Group** title. By group, then by name. Clusters without a group come last, or first in descending order |
 | Search | The catalog's own search also matches the group |
 | One spelling | A group typed in another case joins the one in use |
-| Kept across restarts | Clusters added by SSH Connect too, once they are connected again |
+| Kept across restarts | Clusters added by SSH Connect too |
 
 ## What it will not do
 

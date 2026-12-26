@@ -13,7 +13,8 @@ const boundary = vi.hoisted(() => {
   const handlers = new Map<string, (...args: unknown[]) => unknown>();
   const added = vi.fn();
   const removed = vi.fn();
-  return { handlers, added, removed, folder: "" };
+  const disconnected = vi.fn();
+  return { handlers, added, removed, disconnected, folder: "" };
 });
 
 vi.mock("@freelensapp/extensions", () => ({
@@ -31,6 +32,7 @@ vi.mock("@freelensapp/extensions", () => ({
       },
       categoryVersion: (name: string, entityClass: unknown) => ({ name, entityClass }),
       KubernetesCluster: class {
+        disconnect = async () => boundary.disconnected();
         constructor(public data: unknown) {}
       },
     },
@@ -233,6 +235,7 @@ it("lists the saved connections in the catalog with their state", async () => {
       ]);
     await invoke(channels.save, [{ ...profile, context, name: "Testing" }]);
     expect(shown()).toEqual([["Testing", "disconnected"]]);
+    expect(items[0].metadata.labels).toEqual({ server: profile.destination });
 
     const child = childProcess();
     vi.mocked(createGateway).mockResolvedValue({ path: "/test/config", context });

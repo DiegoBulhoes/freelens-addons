@@ -1,11 +1,5 @@
 import { Common } from "@freelensapp/extensions";
-import {
-  CONNECTIONS,
-  type ConnectionStatus,
-  catalogName,
-  type SavedProfile,
-  shortContext,
-} from "./profiles";
+import { CONNECTIONS, type ConnectionStatus, catalogName, type SavedProfile } from "./profiles";
 
 const { CatalogCategory, CatalogEntity, categoryVersion } = Common.Catalog;
 
@@ -32,7 +26,8 @@ export const connectionEntity = (
       uid: `ssh-connection-${id}`,
       name: catalogName(entry.context, entry.destination, entry.name),
       source,
-      labels: { server: entry.destination, context: shortContext(entry.context) },
+      // Freelens shows and searches the labels, so the context stays out of them.
+      labels: { server: entry.destination },
     },
     status,
     spec: { entry, clusterId: `ssh-connect-${id}`, icon: { material: "dns" } },

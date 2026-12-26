@@ -69,6 +69,10 @@ it.each([
   ["", "Host key verification failed.", "SSH host identity could not be verified"],
   ["", "Permission denied (publickey).", "SSH public-key authentication failed."],
   ["", "bash: python3: command not found", "The SSH host needs python3 and kubectl."],
+  ["", "ssh: connect to host lab.internal port 22: Connection timed out", "did not answer"],
+  ["", "ssh: connect to host lab.internal port 22: No route to host", "did not answer"],
+  ["", "ssh: Could not resolve hostname lab.internal: Name or service not known", "did not answer"],
+  ["", "Timeout, server lab.internal not responding.", "did not answer"],
   [
     "constructor",
     "Private endpoint details",
