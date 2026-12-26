@@ -318,5 +318,6 @@ it("filters a delayed secondary and opens its live apply-lag series", async () =
     })()`),
     60_000,
   );
-  expect(Math.abs(displayed - (await lag()))).toBeLessThanOrEqual(10);
+  // The lag only grows while the replica is stopped, and the page samples it every 30s.
+  expect(displayed).toBeLessThanOrEqual((await lag()) + 1);
 }, 240_000);
