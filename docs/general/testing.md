@@ -135,14 +135,14 @@ The jobs below are configured in the workflow; their configuration alone does no
 
 ```mermaid
 flowchart LR
-  L["1. Dependencies and lint"] --> T["2. Typecheck"] & U["3. Unit tests"] & B["4. Build"] & S["5. Secrets and Dockerfiles"] & I["6. Freelens image"]
-  T & U & B & S & I --> W{"What changed?"}
+  L["1. Dependencies and lint"] --> T["2. Typecheck"] --> U["3. Unit tests"] --> B["4. Build"] --> S["5. Secrets and Dockerfiles"] --> I["6. Freelens image"]
+  I --> W{"What changed?"}
   W -->|extensions| E["7. End-to-end<br/>those extensions,<br/>one runner and k3s each"]
   W -->|anything else,<br/>release or full| F["7. End-to-end<br/>every extension"] & X["8. Freelens 2.0.0 smoke<br/>every extension, full seed"] & Y["9. Latest stable Freelens smoke<br/>every extension, full seed"]
 ```
 
 - **1 to 6:** checks, unit tests, build, scans and the Freelens image, always for every extension.
-  1 goes first: it looks for malware before any install. The others run at once.
+  One after the other: 1 goes first because it looks for malware before any install, and a failure stops the rest.
 - **7:** one leg per extension in scope: `make cluster`, `make e2e` and `make e2e-writes` with its `PACKAGE`.
   The SSH Connect leg runs the catalog registration suite without starting k3s or Freelens.
   A failing leg does not cancel the others.
