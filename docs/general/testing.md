@@ -143,6 +143,7 @@ flowchart LR
 - **1 to 6:** checks, unit tests, build, scans and the Freelens image, always for every extension.
   One after the other: 1 goes first because it looks for malware before any install, and a failure stops the rest.
 - **7:** one leg per extension in scope: `make cluster`, `make e2e` and `make e2e-writes` with its `PACKAGE`.
+  MongoDB, the slowest, has two, each with its own cluster: one for its reads, one for its writes (`SPLIT` in `scope.sh`).
   The SSH Connect leg runs the catalog registration suite without starting k3s or Freelens.
   A failing leg does not cancel the others.
 - **8:** only in a full run, beside 7: the `pages-render` and Collector-to-monitor suites on the latest stable
@@ -175,7 +176,7 @@ as another compose project, so the dev setup keeps running.
 | Variable (env) | Effect |
 |----------|--------|
 | `JOB=lint` | One job |
-| `JOB=e2e LEG=cnpg` | One leg; legs run one at a time, each from a clean setup |
+| `JOB=e2e LEG=cnpg` | One extension's legs; legs run one at a time, each from a clean setup |
 | `JOB=latest LEG=cnpg` | The same extension's pages on the latest stable Freelens |
 | `KEEP=1` | Leaves the last cluster and Freelens up |
 

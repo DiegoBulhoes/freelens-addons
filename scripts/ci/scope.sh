@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Which extensions CI's cluster jobs test. Prints legs=<JSON list> and full=<true|false>.
+# Which extensions CI's cluster jobs test. Prints legs=<JSON list>, runs=<JSON list> and full=<true|false>.
+# runs is legs with the tests each job runs: an extension in SPLIT gets one for its reads, one for its writes.
 # FULL=true asks for everything; anything this cannot place also ends in everything.
 set -euo pipefail
 
@@ -7,10 +8,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 mapfile -t EXTENSIONS < <(printf '%s\n' packages/*/package.json | cut -d/ -f2)
 declare -A TOUCHED=()
+SPLIT='["mongodb"]'
 
 report() { # full reason leg...
   local full=$1 reason=$2; shift 2
-  printf 'legs=%s\nfull=%s\n' "$(jq -cn '$ARGS.positional' --args "$@")" "${full}"
+  local legs runs
+  legs=$(jq -cn '$ARGS.positional' --args "$@")
+  runs=$(jq -c --argjson split "${SPLIT}" 'map(. as $leg
+    | (if $split | index($leg) then "read-only", "write" else "all" end) | {leg: $leg, tests: .})' <<<"${legs}")
+  printf 'legs=%s\nruns=%s\nfull=%s\n' "${legs}" "${runs}" "${full}"
   printf 'Cluster tests: %s (%s)\n' "${*:-none}" "${reason}" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" >&2
   exit 0
 }

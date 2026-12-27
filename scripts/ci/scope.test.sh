@@ -35,7 +35,7 @@ expect() { # full "leg leg" [VAR=value...]
   local want got
   want="$(jq -cn '$ARGS.positional' --args $2) $1"
   got=$(env PATH="${PWD}/.git/bin:${PATH}" GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=o/r \
-    GITHUB_REF_NAME=main "${@:3}" bash scripts/ci/scope.sh 2>/dev/null | cut -d= -f2 | paste -sd ' ') || got="exit $?"
+    GITHUB_REF_NAME=main "${@:3}" bash scripts/ci/scope.sh 2>/dev/null | grep -v '^runs=' | cut -d= -f2 | paste -sd ' ') || got="exit $?"
   [[ "${got}" == "${want}" ]] || { echo "✗ ${case_name}: ${got}, not ${want}" >&2; FAIL=1; }
 }
 ALL="argocd redis trivy"
@@ -120,6 +120,12 @@ commit packages/redis/src/a.ts
 expect true "${ALL}" FULL=true
 expect false "redis" FULL=false
 expect true "${ALL}" GITHUB_EVENT_NAME=push
+
+start "MongoDB's reads and writes run apart, every other extension's together"
+commit packages/{mongodb,redis}/src/a.ts packages/mongodb/package.json
+runs=$(FULL=true bash scripts/ci/scope.sh 2>/dev/null | sed -n 's/^runs=//p' | jq -r '.[] | "\(.leg) \(.tests)"' | paste -sd ,)
+[[ "${runs}" == "argocd all,mongodb read-only,mongodb write,redis all,trivy all" ]] \
+  || { echo "✗ ${case_name}: ${runs}" >&2; FAIL=1; }
 
 (( FAIL )) || echo "CI scope checked"
 exit "${FAIL}"

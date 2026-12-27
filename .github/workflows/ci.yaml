@@ -40,6 +40,7 @@ jobs:
       actions: read
     outputs:
       legs: ${{ steps.scope.outputs.legs }}
+      runs: ${{ steps.scope.outputs.runs }}
       full: ${{ steps.scope.outputs.full }}
     steps:
       - name: Checkout
@@ -203,7 +204,7 @@ jobs:
 
   # GitHub titles each matrix box with its id, which cannot start with a digit.
   _7-e2e:
-    name: 7. ${{ matrix.leg }} on its own cluster, all its tests, Freelens 2.0.0
+    name: 7. ${{ matrix.leg }} on its own cluster, ${{ matrix.tests }} tests, Freelens 2.0.0
     needs: [lint, image]
     if: needs.lint.outputs.legs != '[]'
     runs-on: ubuntu-26.04
@@ -211,7 +212,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: ${{ fromJSON(needs.lint.outputs.legs) }}
+        include: ${{ fromJSON(needs.lint.outputs.runs) }}
     env:
       PACKAGE: ${{ matrix.leg }}
     steps:
@@ -229,9 +230,11 @@ jobs:
         run: make cluster PACKAGE="${PACKAGE}"
 
       - name: Read-only end-to-end
+        if: matrix.tests != 'write'
         run: make e2e PACKAGE="${PACKAGE}"
 
       - name: Real writes
+        if: matrix.tests != 'read-only'
         run: make e2e-writes PACKAGE="${PACKAGE}"
 
       - name: What Freelens and the cluster said

@@ -37,7 +37,9 @@ check_triggers() { # ci-json
 check_extension_legs() { # ci-json
   require "$1" '.jobs["_7-e2e"]
     | .env.PACKAGE == "${{ matrix.leg }}"
-      and .strategy.matrix.leg == "${{ fromJSON(needs.lint.outputs.legs) }}"' \
+      and .strategy.matrix == {include: "${{ fromJSON(needs.lint.outputs.runs) }}"}
+      and ([.steps[] | select((.run // "") | startswith("make e2e ")) | .if] == ["matrix.tests != \("write" | @sh)"])
+      and ([.steps[] | select((.run // "") | startswith("make e2e-writes ")) | .if] == ["matrix.tests != \("read-only" | @sh)"])' \
     "CI's end-to-end legs must come from the scope"
   require "$1" '[.jobs["_7-e2e"].steps[].run // empty] as $commands
     | ["cluster", "e2e", "e2e-writes"]
@@ -47,7 +49,7 @@ check_extension_legs() { # ci-json
 
 check_scope_wiring() { # ci-json
   require "$1" '.jobs.lint
-    | .outputs == {legs: "${{ steps.scope.outputs.legs }}", full: "${{ steps.scope.outputs.full }}"}
+    | .outputs == {legs: "${{ steps.scope.outputs.legs }}", runs: "${{ steps.scope.outputs.runs }}", full: "${{ steps.scope.outputs.full }}"}
       and ([.steps[] | select(.id == "scope") | .env.FULL] == ["${{ inputs.full }}"])' \
     "CI's first job must pass on what the scope decides, and the full input to it"
 }
@@ -60,9 +62,17 @@ check_full_run() { # ci-json
       and .strategy.matrix == {leg: "${{ fromJSON(needs.lint.outputs.legs) }}", exclude: [{leg: "ssh-connect"}]}' \
     "a full run must test every extension but SSH Connect on the latest Freelens"
 
-  local tested
-  tested=$(FULL=true GITHUB_STEP_SUMMARY=/dev/null bash scripts/ci/scope.sh 2>/dev/null | sed -n 's/^legs=//p' | jq -r '.[]' | sort)
-  [[ "${tested}" == $(printf '%s\n' packages/*/ | cut -d/ -f2 | sort) ]] || bad "a full run must test each extension once"
+  local scope extensions
+  scope=$(FULL=true GITHUB_STEP_SUMMARY=/dev/null bash scripts/ci/scope.sh 2>/dev/null)
+  extensions=$(printf '%s\n' packages/*/ | cut -d/ -f2 | sort)
+  [[ "$(sed -n 's/^legs=//p' <<<"${scope}" | jq -r '.[]' | sort)" == "${extensions}" ]] \
+    || bad "a full run must test each extension once"
+  local kind
+  for kind in read-only write; do
+    [[ "$(sed -n 's/^runs=//p' <<<"${scope}" | jq -r --arg kind "${kind}" \
+      '.[] | select(.tests == "all" or .tests == $kind) | .leg' | sort)" == "${extensions}" ]] \
+      || bad "a full run must run each extension's ${kind} tests once"
+  done
 }
 
 check_scripts_parse

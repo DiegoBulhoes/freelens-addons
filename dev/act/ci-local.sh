@@ -15,6 +15,8 @@ export KUBECONFIG_PATH=${DEV_KUBECONFIG_DIR}/kubeconfig.yaml HOME=${ROOT}/home
 # Read first, so a mistyped LEG fails before jobs 1–6 run; every copy is made from this tree.
 LEGS=$(printf '%s\n' /repo/packages/*/package.json | cut -d/ -f4 | paste -sd ' ')
 MATRIX="[${LEGS// /, }]"
+# On YAML's one line, so sed can put it in place of what lint decides.
+RUNS=$(cd /repo && FULL=true bash scripts/ci/scope.sh 2>/dev/null | sed -n 's/^runs=//p')
 if [[ -n "${LEG:-}" ]]; then
   [[ " ${LEGS} " == *" ${LEG} "* ]] || { echo "no leg ${LEG}; the legs are: ${LEGS}" >&2; exit 1; }
   LEGS=${LEG}
@@ -32,7 +34,8 @@ fresh_copy() {
   tar -C /repo -cf - .git | tar -C "${SRC}" -xf -
   # act checks out the working tree only when a checkout names no ref. Jobs run one at a time, so
   # what lint decides for the others is not there: every leg is.
-  sed -e '/^    needs: /d' -e '/^    if: /d' -e "s/^        leg: .*/        leg: ${MATRIX}/" -e '/^          ref: \${{ github\.ref }}$/d' \
+  sed -e '/^    needs: /d' -e '/^    if: /d' -e "s/^        leg: .*/        leg: ${MATRIX}/" \
+    -e "s/^        include: .*/        include: ${RUNS}/" -e '/^          ref: \${{ github\.ref }}$/d' \
     "${SRC}/.github/workflows/ci.yaml" >"${ROOT}/ci-act.yaml"
 }
 
@@ -74,21 +77,32 @@ run_job() { # job [act option...]
 }
 
 # One act run per leg, as on GitHub: none inherits a cluster or Freelens state, whatever KEEP says.
-run_legs() { # job leg...
-  local job=$1 leg; shift
-  for leg in "$@"; do
-    echo "==> ${job}, leg ${leg}"
-    # Before run_job's fresh copy, which drops any .env make writes; act would pass it to every step.
-    remove_setup
-    run_job "${job}" --matrix "leg:${leg}"
+run_leg() { # job matrix-option...
+  echo "==> $*"
+  # Before run_job's fresh copy, which drops any .env make writes; act would pass it to every step.
+  remove_setup
+  run_job "$1" "${@:2}"
+}
+
+run_e2e() {
+  local leg tests
+  while read -r leg tests; do
+    [[ " ${LEGS} " != *" ${leg} "* ]] || run_leg _7-e2e --matrix "leg:${leg}" --matrix "tests:${tests}" </dev/null
+  done < <(jq -r '.[] | "\(.leg) \(.tests)"' <<<"${RUNS}")
+}
+
+run_latest() {
+  local leg
+  for leg in ${LEGS}; do
+    [[ "${leg}" == ssh-connect ]] || run_leg _8-latest --matrix "leg:${leg}"
   done
 }
 
 # A fresh copy per job, or --bind hands one job's node_modules to the next.
 run() {
   case "$1" in
-    e2e|_7-e2e) run_legs _7-e2e ${LEGS} ;;
-    latest|_8-latest) run_legs _8-latest $(tr ' ' '\n' <<<"${LEGS}" | grep -vx ssh-connect) ;;
+    e2e|_7-e2e) run_e2e ;;
+    latest|_8-latest) run_latest ;;
     *) run_job "$1" ;;
   esac
 }
