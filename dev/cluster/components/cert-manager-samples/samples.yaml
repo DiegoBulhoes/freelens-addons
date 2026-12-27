@@ -11,7 +11,7 @@ spec:
   ca:
     secretName: no-such-secret
 ---
-# states.sh deletes this CA once renewal-stalls and issuer-broken are issued.
+# states.sh deletes this CA once issuer-broken is issued.
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
@@ -98,22 +98,6 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: demo-ca
----
-# Its issuer is broken by the seed after issue, so every renewal fails while it stays Ready.
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: renewal-stalls
-  namespace: demo
-spec:
-  secretName: renewal-stalls
-  dnsNames: [stalls.demo.test]
-  # Ninety days, so "renewal failing" does not turn into "expired" between runs.
-  duration: 2160h
-  renewBefore: 2159h57m
-  issuerRef:
-    kind: Issuer
-    name: flaky-ca
 ---
 # Issued on flaky-ca before states.sh breaks it: Ready, not issuing, no renewal due for months.
 apiVersion: cert-manager.io/v1

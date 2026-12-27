@@ -68,7 +68,7 @@ One directory per component under `components/`:
 
 | State | How |
 |-------|-----|
-| A certificate valid while its renewal fails | `flaky-ca` loses its key, so `renewal-stalls` stops renewing |
+| A certificate valid while its renewal fails | `renewal-stalls` starts from a Secret signed with a start date an hour back, and `flaky-ca` loses its key, so its overdue renewal fails |
 | A failed re-issue while the old certificate is served | `out-of-date` moves to the Pebble issuer, whose blocklist refuses its name |
 | A Secret left behind | `retired-tls`'s Certificate is deleted once issued |
 | A deploy history | `guestbook` is synced by hand several times |

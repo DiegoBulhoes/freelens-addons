@@ -49,8 +49,8 @@ out_of_date() {
 echo "==> Waiting for the certificates to be issued"
 for certificate in web-tls ends-this-month ends-this-week managed-tls; do retry issued "${certificate}"; done
 
-echo "==> Waiting for renewal-stalls to show as failing, 18 minutes after its issue"
-retry_for 1500 renewal_failing
+echo "==> Waiting for renewal-stalls to show as failing"
+retry_for 300 renewal_failing
 
 echo "==> Waiting for acme-web to be served while being issued, and retired-tls to be left behind"
 retry being_issued

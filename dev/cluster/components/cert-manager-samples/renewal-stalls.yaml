@@ -1,0 +1,16 @@
+# Applied by states.sh over a Secret issued an hour ago, once its issuer is broken: its renewal is
+# overdue and fails while it stays Ready.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: renewal-stalls
+  namespace: demo
+spec:
+  secretName: renewal-stalls
+  dnsNames: [stalls.demo.test]
+  # Ninety days, so "renewal failing" does not turn into "expired" between runs.
+  duration: 2160h
+  renewBefore: 2159h57m
+  issuerRef:
+    kind: Issuer
+    name: flaky-ca

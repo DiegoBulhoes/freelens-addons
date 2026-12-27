@@ -7,12 +7,11 @@ import { certificates } from "./support/fixtures";
 
 // A fixture exported before a seed change tests a state the dev k3s no longer produces.
 
-const SAMPLES = join(
-  __dirname,
-  "../../../dev/cluster/components/cert-manager-samples/samples.yaml",
-);
+const SAMPLES = join(__dirname, "../../../dev/cluster/components/cert-manager-samples");
 
-const seeded = readFileSync(SAMPLES, "utf8")
+const seeded = ["samples.yaml", "renewal-stalls.yaml"]
+  .map((file) => readFileSync(join(SAMPLES, file), "utf8"))
+  .join("\n---\n")
   .split(/^---$/m)
   .filter((document) => /^kind: Certificate$/m.test(document))
   .map((document) => ({

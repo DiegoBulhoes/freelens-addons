@@ -111,8 +111,7 @@ make e2e FREELENS_VERSION=2.2.0 \
   FILES="pages-render collector-monitor"
 ```
 
-The cert-manager sample needs about 18 minutes from issuance to reach the
-renewal failure state. Keep a separate log for each host and record any seed
+Keep a separate log for each host and record any seed
 failure alongside the results. The [development cluster guide](../../dev/cluster/README.md) describes
 the states created after applying manifests. For these suites, CNPG needs
 `reports-db` hibernated, `orders-replica-db` streaming, and replay paused on
