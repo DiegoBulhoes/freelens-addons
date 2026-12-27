@@ -1,6 +1,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import { useState } from "react";
 import { type Member, primaryOf } from "../api/clusters/members";
+import { ROOM_MB } from "../api/shared/mongosh-room";
 import type { ReplicaSetLike } from "../api/shared/types";
 import { plural } from "../api/shared/verdict";
 import {
@@ -260,6 +261,20 @@ export function confirmRestartAll(rs: ReplicaSetLike, members: Member[]): void {
         notifyFailure(error, `restart every member of ${name}`);
       }
     },
+  });
+}
+
+export function confirmMongosh(member: string, open: () => Promise<void>): void {
+  confirmWrite({
+    question: (
+      <>
+        Open mongosh on <b>{member}</b>?
+      </>
+    ),
+    detail: `Its database container has under ${ROOM_MB} MB of memory free. mongosh runs inside it and takes some 150 MB: going over the limit kills the database, which then restarts.`,
+    label: "Open anyway",
+    destructive: true,
+    ok: open,
   });
 }
 

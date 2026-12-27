@@ -1,6 +1,7 @@
 import { dataMembers, primaryLabel, readyCount } from "../clusters/members";
 import { keyOf } from "../clusters/replica-sets";
 import type { ReplicaSetRow } from "../clusters/rows";
+import { CHECK_ROOM } from "../shared/mongosh-room";
 import type { Tone } from "../shared/verdict";
 import { execIn } from "../writes/actions";
 import { formatValue } from "./metric-format";
@@ -67,22 +68,10 @@ try {
 }
 `;
 
-/** mongosh takes some 150 MB of mongod's own memory limit, and going over it kills the database. */
 const WITH_ROOM = `
 exec 9>/tmp/freelens-mongosh.lock
 flock -w 8 9
-v2=/sys/fs/cgroup/memory
-v1=/sys/fs/cgroup/memory/memory
-for files in "$v2.max $v2.current $v2.stat" "$v1.limit_in_bytes $v1.usage_in_bytes $v1.stat"; do
-  [ -r "\${files%% *}" ] || continue
-  awk '
-    FILENAME ~ /(max|limit_in_bytes)$/ { limit = $1 }
-    FILENAME ~ /(current|usage_in_bytes)$/ { used = $1 }
-    $1 ~ /^(in)?active_file$/ { cache += $2 }
-    END { exit limit != "max" && limit - used + cache < 200e6 }
-  ' $files || { echo '{"lowMemory":true}'; exit 0; }
-done
-`;
+${CHECK_ROOM}`;
 
 type Probe = {
   values?: unknown[];

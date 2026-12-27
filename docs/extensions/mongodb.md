@@ -58,7 +58,7 @@ Every write asks first. Destructive ones ask for the object's name.
 
 | Action | Note |
 |--------|------|
-| mongosh | A terminal tab on the primary or a member. The password is read in the shell, never by Freelens |
+| mongosh | A terminal tab on the primary or a member. The password is read in the shell, never by Freelens. Asks first where the container has under 200 MB free: `mongosh` could get the database killed |
 | Switch primary | Raises a ready secondary's priority. Refused unless the set is running |
 | Scale | Changes the data members; the dialog warns as you type. Undo restores the count |
 | Restart all | Secondaries and arbiters one at a time, then the primary. Refused unless every member is ready |

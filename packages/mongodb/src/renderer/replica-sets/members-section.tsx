@@ -1,13 +1,14 @@
 import { Renderer } from "@freelensapp/extensions";
 import type { ReplicationRole } from "../api/clusters/agent";
 import { type Member, preferredOf } from "../api/clusters/members";
+import { lacksRoomForMongosh } from "../api/shared/mongosh-room";
 import type { ReplicaSetLike } from "../api/shared/types";
 import { formatAge, plural } from "../api/shared/verdict";
 import { openMemberLog, openTerminal } from "../api/writes/actions";
 import { type Connection, mongoshCommand, offersSwitch } from "../api/writes/operations";
 import { HostLink } from "../components/drawer-link";
 import { Status } from "../components/status";
-import { confirmRestartAll, confirmRestartMember, confirmSwitch } from "./dialogs";
+import { confirmMongosh, confirmRestartAll, confirmRestartMember, confirmSwitch } from "./dialogs";
 
 const {
   Component: { Icon, MenuActions, MenuItem, Notifications, WithTooltip },
@@ -34,11 +35,16 @@ export async function openMongosh(
     return;
   }
 
-  try {
-    await openTerminal(`mongosh ${member}`, mongoshCommand(rs, member, connection));
-  } catch (error) {
-    Notifications.checkedError(error, `Could not open a terminal on ${member}`);
-  }
+  const open = async () => {
+    try {
+      await openTerminal(`mongosh ${member}`, mongoshCommand(rs, member, connection));
+    } catch (error) {
+      Notifications.checkedError(error, `Could not open a terminal on ${member}`);
+    }
+  };
+
+  if (await lacksRoomForMongosh(rs.getNs() ?? "default", member)) confirmMongosh(member, open);
+  else await open();
 }
 
 async function openLog(rs: ReplicaSetLike, member: string, container: "mongod" | "mongodb-agent") {

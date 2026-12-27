@@ -4,6 +4,7 @@ import { membersOf } from "../../src/renderer/api/clusters/members";
 import { agentsOf } from "../../src/renderer/api/clusters/rows";
 import {
   deleteReplicaSet,
+  execIn,
   openTerminal,
   patchReplicaSet,
   restartMember,
@@ -26,6 +27,7 @@ vi.mock("@freelensapp/extensions", async (original) => {
 });
 vi.mock("../../src/renderer/api/writes/actions", () => ({
   deleteReplicaSet: vi.fn(),
+  execIn: vi.fn(),
   openTerminal: vi.fn(),
   patchReplicaSet: vi.fn(),
   restartMember: vi.fn(),
@@ -130,6 +132,7 @@ it.each([true, false])(
     const { rs } = catalog();
     const member = "catalog-rs-0";
     const denied = new Error("Terminal unavailable");
+    vi.mocked(execIn).mockResolvedValueOnce("");
     if (!success) vi.mocked(openTerminal).mockRejectedValueOnce(denied);
     await openMongosh(rs, member, undefined);
     expect(openTerminal).toHaveBeenCalledExactlyOnceWith(
@@ -144,3 +147,25 @@ it.each([true, false])(
       );
   },
 );
+
+it("asks before opening mongosh where it could get the database killed", async () => {
+  const { rs } = catalog();
+  vi.mocked(execIn).mockResolvedValueOnce('{"lowMemory":true}\n');
+  await openMongosh(rs, "catalog-rs-0", undefined);
+  expect(execIn).toHaveBeenCalledExactlyOnceWith(rs.getNs(), "catalog-rs-0", "mongod", [
+    "sh",
+    "-ec",
+    expect.any(String),
+  ]);
+  expect(openTerminal).not.toHaveBeenCalled();
+  expect(dialog().detail).toContain("kills the database");
+  await dialog().ok();
+  expect(openTerminal).toHaveBeenCalledOnce();
+});
+
+it("opens mongosh without asking when the free memory cannot be read", async () => {
+  vi.mocked(execIn).mockRejectedValueOnce(new Error("Forbidden"));
+  await openMongosh(catalog().rs, "catalog-rs-0", undefined);
+  expect(confirmWrite).not.toHaveBeenCalled();
+  expect(openTerminal).toHaveBeenCalledOnce();
+});
