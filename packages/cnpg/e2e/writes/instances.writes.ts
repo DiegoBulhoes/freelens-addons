@@ -135,14 +135,22 @@ describe("CloudNativePG writes, checked in the cluster", () => {
       );
       expect(replicas).toHaveLength(2);
 
-      const snapshots = new Map(
-        await Promise.all(replicas.map(async (pod) => [pod, await get(`${PODS}/${pod}`)] as const)),
-      );
+      // After a switchover CNPG can report healthy while a demoted pod is still starting.
+      const snapshots = await untilCluster("both replicas ready", async () => {
+        const pods = await Promise.all(
+          replicas.map(async (pod) => [pod, await get(`${PODS}/${pod}`)] as const),
+        );
+        return (
+          pods.every(([, snapshot]) =>
+            snapshot?.status.conditions?.some(
+              (condition: { type: string; status: string }) =>
+                condition.type === "Ready" && condition.status === "True",
+            ),
+          ) && new Map(pods)
+        );
+      });
       for (const [pod, snapshot] of snapshots) {
         expect(snapshot?.metadata.uid, `${pod} original UID`).toBeTruthy();
-        expect(snapshot?.status.conditions).toContainEqual(
-          expect.objectContaining({ type: "Ready", status: "True" }),
-        );
       }
 
       const observedUid = randomUUID();
