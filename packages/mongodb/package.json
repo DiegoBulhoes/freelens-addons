@@ -1,6 +1,6 @@
 {
   "name": "@freelens-addons/mongodb",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Which MongoDB replica sets need attention, which member is primary, and why one is stuck",
   "license": "Apache-2.0",
