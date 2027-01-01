@@ -34,6 +34,15 @@ check_triggers() { # ci-json
     "CI must run on every pull request to main but the Markdown-only ones"
 }
 
+check_pull_request_jobs() { # ci-json
+  require "$1" '.jobs
+    | (.image.if == "github.event_name != \("pull_request" | @sh)")
+      and ([.["_7-e2e"], .["_8-latest"]] | all((.needs | index("image") != null)
+        and ((.if // "") | test("always\\(|cancelled\\(|failure\\(") | not)))
+      and ([to_entries[] | select(.key | IN("image", "_7-e2e", "_8-latest") | not) | .value.if] | all(. == null))' \
+    "a pull request must run jobs 1 to 5 and skip the Freelens image and the end-to-end legs"
+}
+
 check_extension_legs() { # ci-json
   require "$1" '.jobs["_7-e2e"]
     | .env.PACKAGE == "${{ matrix.leg }}"
@@ -83,6 +92,7 @@ done
 
 ci=$(as_json .github/workflows/ci.yaml)
 check_triggers "${ci}"
+check_pull_request_jobs "${ci}"
 check_extension_legs "${ci}"
 check_scope_wiring "${ci}"
 check_full_run "${ci}"

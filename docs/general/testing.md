@@ -128,19 +128,22 @@ not GitHub Actions runs. A later local run, with Cluster Groups included, passed
 
 One workflow, `.github/workflows/ci.yaml`, on pull requests to `main`, by hand, and from the release,
 which runs it on its version commit before it tags ([distribution](distribution.md#cutting-a-release)).
-Workflow-only pull requests run the same CI as code changes. Markdown-only pull requests are skipped.
+A pull request runs jobs 1 to 5 only, workflow-only ones included; Markdown-only pull requests are skipped.
+The Freelens image and the end-to-end legs (6 to 8) run by hand and from the release, which tags only after them.
 A new push to a pull request cancels its older run.
 The jobs below are configured in the workflow; their configuration alone does not confirm a remote run.
 
 ```mermaid
 flowchart LR
-  L["1. Dependencies and lint"] --> T["2. Typecheck"] --> U["3. Unit tests"] --> B["4. Build"] --> S["5. Secrets and Dockerfiles"] --> I["6. Freelens image"]
+  L["1. Dependencies and lint"] --> T["2. Typecheck"] --> U["3. Unit tests"] --> B["4. Build"] --> S["5. Secrets and Dockerfiles"]
+  S -->|pull request| P["Done"]
+  S -->|by hand or release| I["6. Freelens image"]
   I --> W{"What changed?"}
   W -->|extensions| E["7. Freelens 2.0.0<br/>all tests of those extensions,<br/>each on its own cluster"]
   W -->|anything else,<br/>release or full| F["7. Freelens 2.0.0<br/>all tests of every extension,<br/>each on its own cluster"] & X["8. Latest stable Freelens<br/>the pages of every extension,<br/>each on its own cluster"]
 ```
 
-- **1 to 6:** checks, unit tests, build, scans and the Freelens image, always for every extension.
+- **1 to 5:** checks, unit tests, build and scans, always for every extension. **6:** the Freelens image, not on pull requests.
   One after the other: 1 goes first because it looks for malware before any install, and a failure stops the rest.
 - **7:** one leg per extension in scope: `make cluster`, `make e2e` and `make e2e-writes` with its `PACKAGE`.
   MongoDB, the slowest, has two, each with its own cluster: one for its reads, one for its writes (`SPLIT` in `scope.sh`).
@@ -155,7 +158,6 @@ flowchart LR
 
 | Run | Compared with |
 |-----|---------------|
-| Pull request | The branch it goes into |
 | By hand | The nearest commit CI passed on by hand, or the last release |
 | By hand with **full**, or a release | Nothing: every extension |
 
@@ -168,7 +170,7 @@ Two checks keep this true:
 | Script in `scripts/checks/` | Fails when |
 |-----------------------------|------------|
 | `extensions.sh` | An extension lacks its read suite, its `NEEDS` entry in `dev/cluster/cluster.sh` or, if writable, its write suite |
-| `workflows.sh` | Workflow or script shell does not parse, or a full run would leave out an extension |
+| `workflows.sh` | Workflow or script shell does not parse, a full run would leave out an extension, or a pull request would run 6 to 8 |
 
 `dev/act/run.sh` runs the workflow through [act](https://github.com/nektos/act) on a copy of the tree,
 as another compose project, so the dev setup keeps running.
