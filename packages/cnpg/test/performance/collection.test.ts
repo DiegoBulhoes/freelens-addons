@@ -89,17 +89,20 @@ it("aggregates active sessions and preserves server restart identity in exporter
     "primary",
     [
       "cnpg_pg_postmaster_start_time 123",
-      'cnpg_pg_stat_activity_count{state="active",datname="one"} 2',
-      'cnpg_pg_stat_activity_count_by_state{state="active",datname="two"} 3',
-      'cnpg_pg_stat_activity_count{state="idle"} 0',
-      "cnpg_pg_stat_activity_count 99",
-      'cnpg_pg_stat_activity_count{state="disabled"} NaN',
-      "cnpg_pg_stat_wal_wal_bytes 0",
+      'cnpg_backends_total{application_name="api",datname="one",state="active",usename="app"} 2',
+      'cnpg_backends_total{application_name="",datname="two",state="active",usename="app"} 3',
+      "cnpg_backends_total 99",
+      'cnpg_backends_max_tx_duration_seconds{datname="one",state="active",usename="app"} 40',
+      "cnpg_collector_wal_bytes 0",
     ].join("\n"),
   );
   expect(readings.find(({ metric }) => metric === "Sessions: active")?.value).toBe(5);
   expect(readings.find(({ metric }) => metric === "Sessions: idle")?.value).toBe(0);
-  expect(readings.find(({ metric }) => metric === "Sessions: disabled")?.value).toBeUndefined();
+  expect(
+    exporterReadings("primary", "cnpg_collector_up 1").find(
+      ({ metric }) => metric === "Sessions: active",
+    )?.value,
+  ).toBeUndefined();
   expect(readings.find(({ metric }) => metric === "WAL generated")).toMatchObject({
     value: 0,
     epoch: "/123",

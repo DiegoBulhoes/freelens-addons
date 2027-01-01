@@ -40,7 +40,7 @@ const EXPORTER = "CNPG exporter";
 const COUNTERS = [
   ["Commits", "commits/s", "cnpg_pg_stat_database_xact_commit"],
   ["Rollbacks", "rollbacks/s", "cnpg_pg_stat_database_xact_rollback"],
-  ["WAL generated", "MiB/s", "cnpg_pg_stat_wal_wal_bytes"],
+  ["WAL generated", "MiB/s", "cnpg_collector_wal_bytes"],
   ["Archives completed", "archives/interval", "cnpg_pg_stat_archiver_archived_count"],
   ["Archives failed", "archives/interval", "cnpg_pg_stat_archiver_failed_count"],
 ] as const;
@@ -56,11 +56,7 @@ export function exporterReadings(
   const epoch = `${podUid ?? ""}/${process ?? ""}`;
   const activity = new Map<string, number>();
   for (const sample of samples) {
-    if (
-      sample.name !== "cnpg_pg_stat_activity_count" &&
-      sample.name !== "cnpg_pg_stat_activity_count_by_state"
-    )
-      continue;
+    if (sample.name !== "cnpg_backends_total") continue;
     const label = /(?:^|,)state="([^"]+)"/.exec(sample.labels)?.[1];
     if (label) activity.set(label, (activity.get(label) ?? 0) + sample.value);
   }
@@ -84,7 +80,8 @@ export function exporterReadings(
       ...base,
       metric: `Sessions: ${label}`,
       unit: "sessions",
-      value: activity.get(label),
+      // The exporter leaves out a state no session is in.
+      value: activity.get(label) ?? (activity.size ? 0 : undefined),
     })),
     { ...base, metric: "pg_wal on disk", unit: "MiB", value: mib(walSize) },
     ...COUNTERS.flatMap(([metric, unit, name]): Reading[] => {

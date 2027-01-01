@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { openWorkbench } from "../../../../build/e2e/freelens";
+import { openWorkbench, waitFor } from "../../../../build/e2e/freelens";
 import { checkHistoryRecovery } from "../../../../build/e2e/history-recovery";
 import { checkMetricHover } from "../../../../build/e2e/metric-hover";
 import { openMetrics, openUnavailableMetrics } from "../../../../build/e2e/metrics";
@@ -9,6 +9,16 @@ it("opens Metrics from the sidebar and switches from measured to unavailable", a
   try {
     await openMetrics(session, frame, "cnpg");
     await checkMetricHover(session, frame, "cnpg", "orders-db");
+    for (const metric of ["Sessions: active", "WAL generated"]) {
+      await waitFor(`${metric} read from the exporter`, () =>
+        session.evaluate<boolean>(
+          `/[0-9]/.test(document.querySelector(
+            'section[data-metric="${metric}"] [data-legend="usage"]'
+          )?.textContent ?? "")`,
+          frame,
+        ),
+      );
+    }
     await openUnavailableMetrics(session, frame, "cnpg", "reports-db", "pods are stopped");
     expect(
       await session.evaluate<string>(
