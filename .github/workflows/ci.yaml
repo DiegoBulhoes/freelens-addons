@@ -282,3 +282,4 @@ jobs:
         if: failure() || cancelled()
         timeout-minutes: 5
         run: bash scripts/ci/diagnose.sh
+# workflow-only PR trigger check
